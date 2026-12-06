@@ -1,0 +1,1472 @@
+import { Theme } from "../theme.slint";
+import { DeviceItem, EqBandItem, PlaylistItem } from "../types.slint";
+import { IconClose, IconHeadphones, IconHdmi, IconSpeaker } from "../icons.slint";
+import { ScrollView, LineEdit } from "std-widgets.slint";
+
+component ToggleRow inherits Rectangle {
+    in property <string> label;
+    in property <bool> checked;
+    callback toggled();
+
+    min-height: 36px;
+    border-radius: Theme.radius-md;
+    background: ta.has-hover ? Theme.bg-hover : transparent;
+
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.toggled(); }
+    }
+
+    HorizontalLayout {
+        padding-left: Theme.space-xs;
+        padding-right: Theme.space-xs;
+        padding-top: 6px;
+        padding-bottom: 6px;
+        spacing: Theme.space-sm;
+
+        Rectangle {
+            width: 18px;
+            height: 18px;
+            border-radius: 5px;
+            border-width: 1.5px;
+            border-color: root.checked ? Theme.accent : Theme.rule-strong;
+            background: root.checked ? Theme.accent : Theme.bg-input;
+
+            if root.checked: Text {
+                x: 0px;
+                y: 0px;
+                width: parent.width;
+                height: parent.height;
+                text: "✓";
+                color: Theme.accent-ink;
+                font-size: 12px;
+                font-weight: 700;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+
+        Text {
+            text: root.label;
+            color: Theme.ink;
+            font-size: Theme.text-sm;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+            min-width: 0px;
+            wrap: word-wrap;
+        }
+    }
+}
+
+export component OutputDeviceOverlay inherits Rectangle {
+    in property <[DeviceItem]> devices;
+    in property <bool> follow-default;
+    in property <bool> remember-profiles;
+    in property <bool> auto-switch;
+
+    callback close-requested();
+    callback select-follow-default();
+    callback select-device(string);
+    callback toggle-remember-profiles();
+    callback toggle-auto-switch();
+
+    background: Theme.bg-scrim;
+
+    TouchArea {
+        clicked => { root.close-requested(); }
+    }
+
+    Rectangle {
+        x: parent.width - self.width - Theme.space-lg;
+        y: 66px;
+        width: min(368px, parent.width - 32px);
+        height: min(448px, parent.height - 104px);
+        background: Theme.bg-glass-modal;
+        border-radius: Theme.radius-xl;
+        border-width: 1px;
+        border-color: Theme.rule-strong;
+        drop-shadow-blur: 30px;
+        drop-shadow-offset-y: 12px;
+        drop-shadow-color: Theme.glass-shadow;
+        clip: true;
+
+        TouchArea {} // absorb inside clicks
+
+        Rectangle {
+            x: 0px;
+            y: 0px;
+            width: parent.width;
+            height: parent.height;
+            background: @linear-gradient(135deg, Theme.glass-sheen-top 0%, Theme.glass-sheen-mid 35%, transparent 70%);
+        }
+
+        Rectangle {
+            x: 18px;
+            y: 0px;
+            width: parent.width - 36px;
+            height: 1px;
+            background: Theme.glass-highlight;
+        }
+
+        VerticalLayout {
+            padding: Theme.space-md;
+            spacing: Theme.space-sm;
+
+            HorizontalLayout {
+                Text {
+                    text: "Output Audio";
+                    color: Theme.ink;
+                    font-size: Theme.text-md;
+                    font-weight: 600;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                    min-width: 0px;
+                    overflow: elide;
+                }
+                Rectangle {
+                    width: 28px;
+                    height: 28px;
+                    border-radius: Theme.radius-md;
+                    background: close-ta.has-hover ? Theme.bg-hover : transparent;
+                    close-ta := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.close-requested(); }
+                    }
+                    IconClose {
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                    }
+                }
+            }
+
+            Rectangle {
+                height: 38px;
+                border-radius: Theme.radius-md;
+                background: root.follow-default ? Theme.accent-soft : (def-ta.has-hover ? Theme.bg-hover : Theme.bg-elevated);
+                border-width: 1px;
+                border-color: root.follow-default ? Theme.accent : Theme.rule;
+                clip: true;
+
+                def-ta := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.select-follow-default(); }
+                }
+
+                HorizontalLayout {
+                    padding-left: Theme.space-sm;
+                    padding-right: Theme.space-sm;
+                    spacing: Theme.space-xs;
+                    alignment: stretch;
+                    Rectangle {
+                        width: 10px;
+                        height: 10px;
+                        y: (parent.height - self.height) / 2;
+                        border-radius: 5px;
+                        background: root.follow-default ? Theme.accent : Theme.rule-strong;
+                    }
+                    Text {
+                        text: "Ikuti default Windows";
+                        color: Theme.ink;
+                        font-size: Theme.text-base;
+                        font-weight: root.follow-default ? 600 : 400;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                        min-width: 0px;
+                        overflow: elide;
+                    }
+                }
+            }
+
+            dev-scroll := ScrollView {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    width: dev-scroll.visible-width;
+                    spacing: 4px;
+                    for dev in root.devices: Rectangle {
+                        height: 46px;
+                        border-radius: Theme.radius-md;
+                        background: dev.is-active ? Theme.bg-elevated : (dev-ta.has-hover ? Theme.bg-hover : transparent);
+                        border-width: 1px;
+                        border-color: dev.is-active ? Theme.live : transparent;
+                        clip: true;
+
+                        dev-ta := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.select-device(dev.endpoint-id); }
+                        }
+
+                        HorizontalLayout {
+                            padding-left: Theme.space-sm;
+                            padding-right: Theme.space-sm;
+                            spacing: Theme.space-xs;
+
+                            if dev.form-factor == "headphones": IconHeadphones {
+                                y: (parent.height - self.height) / 2;
+                                stroke-color: dev.is-active ? Theme.live : Theme.ink-secondary;
+                            }
+                            if dev.form-factor == "hdmi": IconHdmi {
+                                y: (parent.height - self.height) / 2;
+                                stroke-color: dev.is-active ? Theme.live : Theme.ink-secondary;
+                            }
+                            if dev.form-factor != "headphones" && dev.form-factor != "hdmi": IconSpeaker {
+                                y: (parent.height - self.height) / 2;
+                                stroke-color: dev.is-active ? Theme.live : Theme.ink-secondary;
+                            }
+
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                min-width: 0px;
+                                alignment: center;
+                                Text {
+                                    text: dev.name;
+                                    color: Theme.ink;
+                                    font-size: Theme.text-sm;
+                                    font-weight: dev.is-active ? 600 : 400;
+                                    overflow: elide;
+                                }
+                                Text {
+                                    text: dev.is-default ? dev.sample-rate-text + " · Default" : dev.sample-rate-text;
+                                    color: Theme.ink-muted;
+                                    font-size: Theme.text-xs;
+                                    overflow: elide;
+                                }
+                            }
+
+                            if dev.is-active: Rectangle {
+                                width: 8px;
+                                height: 8px;
+                                y: (parent.height - self.height) / 2;
+                                border-radius: 4px;
+                                background: Theme.live;
+                            }
+                        }
+                    }
+                }
+            }
+
+            Rectangle { height: 1px; background: Theme.rule; }
+
+            ToggleRow {
+                label: "Ingat EQ dan volume per perangkat";
+                checked: root.remember-profiles;
+                toggled => { root.toggle-remember-profiles(); }
+            }
+            ToggleRow {
+                label: "Auto-switch saat perangkat tersambung";
+                checked: root.auto-switch;
+                toggled => { root.toggle-auto-switch(); }
+            }
+        }
+    }
+}
+
+export component EqualizerOverlay inherits Rectangle {
+    in property <bool> enabled;
+    in property <bool> auto-preamp;
+    in property <string> active-preset;
+    in property <[string]> preset-names;
+    in property <[EqBandItem]> bands;
+    in property <string> preamp-label;
+    out property <bool> has-input-focus: eq-preset-input.has-focus;
+
+    callback close-requested();
+    callback toggle-enabled();
+    callback toggle-auto-preamp();
+    callback select-preset(string);
+    callback set-band-gain(int, float);
+    callback save-preset(string);
+
+    property <string> new-preset-name: "";
+
+    background: Theme.bg-scrim;
+    TouchArea { clicked => { root.close-requested(); } }
+
+    Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: min(650px, parent.width - 40px);
+        height: min(450px, parent.height - 48px);
+        background: Theme.bg-glass-modal;
+        border-radius: Theme.radius-xl;
+        border-width: 1px;
+        border-color: Theme.rule-strong;
+        drop-shadow-blur: 32px;
+        drop-shadow-offset-y: 12px;
+        drop-shadow-color: Theme.glass-shadow;
+        clip: true;
+
+        TouchArea {}
+
+        Rectangle {
+            x: 0px;
+            y: 0px;
+            width: parent.width;
+            height: parent.height;
+            background: @linear-gradient(135deg, Theme.glass-sheen-top 0%, Theme.glass-sheen-mid 35%, transparent 70%);
+        }
+
+        Rectangle {
+            x: 20px;
+            y: 0px;
+            width: parent.width - 40px;
+            height: 1px;
+            background: Theme.glass-highlight;
+        }
+
+        VerticalLayout {
+            padding: Theme.space-lg;
+            spacing: Theme.space-md;
+
+            HorizontalLayout {
+                spacing: Theme.space-sm;
+                Text {
+                    text: "Equalizer 10-Band";
+                    color: Theme.ink;
+                    font-size: Theme.text-lg;
+                    font-weight: 600;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                    min-width: 0px;
+                    overflow: elide;
+                }
+                Rectangle {
+                    height: 32px;
+                    width: 88px;
+                    border-radius: Theme.radius-md;
+                    background: root.enabled ? Theme.accent : Theme.bg-elevated;
+                    border-width: 1px;
+                    border-color: root.enabled ? Theme.accent : Theme.rule;
+                    en-ta := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.toggle-enabled(); }
+                    }
+                    Text {
+                        x: 0px;
+                        y: 0px;
+                        width: parent.width;
+                        height: parent.height;
+                        text: root.enabled ? "Aktif" : "Bypass";
+                        color: root.enabled ? Theme.accent-ink : Theme.ink-secondary;
+                        font-size: Theme.text-sm;
+                        font-weight: 600;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+                Rectangle {
+                    width: 32px;
+                    height: 32px;
+                    border-radius: Theme.radius-md;
+                    background: x-ta.has-hover ? Theme.bg-hover : transparent;
+                    x-ta := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.close-requested(); }
+                    }
+                    IconClose {
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                    }
+                }
+            }
+
+            // Presets row
+            HorizontalLayout {
+                spacing: 6px;
+                for pname in root.preset-names: Rectangle {
+                    height: 28px;
+                    horizontal-stretch: 1;
+                    min-width: 0px;
+                    border-radius: Theme.radius-sm;
+                    background: pname == root.active-preset ? Theme.accent-soft : (p-ta.has-hover ? Theme.bg-hover : Theme.bg-elevated);
+                    border-width: 1px;
+                    border-color: pname == root.active-preset ? Theme.accent : Theme.rule;
+                    clip: true;
+                    p-ta := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.select-preset(pname); }
+                    }
+                    Text {
+                        x: 4px;
+                        y: 0px;
+                        width: parent.width - 8px;
+                        height: parent.height;
+                        text: pname;
+                        color: pname == root.active-preset ? Theme.accent : Theme.ink-secondary;
+                        font-size: Theme.text-xs;
+                        font-weight: pname == root.active-preset ? 600 : 400;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                }
+            }
+
+            // 10 vertical faders
+            HorizontalLayout {
+                vertical-stretch: 1;
+                spacing: 8px;
+                for band in root.bands: VerticalLayout {
+                    horizontal-stretch: 1;
+                    min-width: 0px;
+                    spacing: 6px;
+                    Text {
+                        text: (band.gain-db >= 0 ? "+" : "") + round(band.gain-db * 10) / 10;
+                        color: band.gain-db != 0 ? Theme.accent : Theme.ink-muted;
+                        font-size: Theme.text-xs;
+                        horizontal-alignment: center;
+                        overflow: elide;
+                    }
+                    Rectangle {
+                        vertical-stretch: 1;
+                        background: Theme.bg-input;
+                        border-radius: Theme.radius-sm;
+                        border-width: 1px;
+                        border-color: Theme.rule;
+                        clip: true;
+
+                        // Center 0dB line
+                        Rectangle {
+                            x: 4px;
+                            y: parent.height / 2;
+                            width: parent.width - 8px;
+                            height: 1px;
+                            background: Theme.rule-strong;
+                        }
+
+                        // Fill bar from center
+                        Rectangle {
+                            x: (parent.width - 6px) / 2;
+                            width: 6px;
+                            border-radius: 3px;
+                            background: root.enabled ? Theme.accent : Theme.ink-muted;
+                            y: band.gain-db >= 0
+                                ? (parent.height / 2) - (band.gain-db / 12.0) * (parent.height / 2 - 8px)
+                                : parent.height / 2;
+                            height: max(3px, abs(band.gain-db) / 12.0 * (parent.height / 2 - 8px));
+                        }
+
+                        // Thumb knob
+                        Rectangle {
+                            x: (parent.width - 14px) / 2;
+                            y: clamp(
+                                (parent.height / 2) - (band.gain-db / 12.0) * (parent.height / 2 - 8px) - 7px,
+                                4px,
+                                parent.height - 18px
+                            );
+                            width: 14px;
+                            height: 14px;
+                            border-radius: 7px;
+                            background: Theme.ink;
+                            border-width: 2px;
+                            border-color: root.enabled ? Theme.accent : Theme.ink-muted;
+                        }
+
+                        fader-ta := TouchArea {
+                            mouse-cursor: pointer;
+                            moved => {
+                                if self.pressed {
+                                    let norm = 1.0 - clamp((self.mouse-y - 8px) / max(1px, parent.height - 16px), 0.0, 1.0);
+                                    root.set-band-gain(band.index, (norm * 24.0) - 12.0);
+                                }
+                            }
+                            pointer-event(ev) => {
+                                if ev.kind == PointerEventKind.down {
+                                    let norm = 1.0 - clamp((self.mouse-y - 8px) / max(1px, parent.height - 16px), 0.0, 1.0);
+                                    root.set-band-gain(band.index, (norm * 24.0) - 12.0);
+                                }
+                            }
+                        }
+                    }
+                    Text {
+                        text: band.label;
+                        color: Theme.ink-secondary;
+                        font-size: Theme.text-xs;
+                        horizontal-alignment: center;
+                        overflow: elide;
+                    }
+                }
+            }
+
+            HorizontalLayout {
+                spacing: Theme.space-sm;
+                ToggleRow {
+                    label: root.preamp-label;
+                    checked: root.auto-preamp;
+                    horizontal-stretch: 1;
+                    min-width: 0px;
+                    toggled => { root.toggle-auto-preamp(); }
+                }
+                eq-preset-input := LineEdit {
+                    width: 144px;
+                    height: 32px;
+                    placeholder-text: "Nama preset...";
+                    text <=> root.new-preset-name;
+                }
+                Rectangle {
+                    width: 82px;
+                    height: 32px;
+                    border-radius: Theme.radius-md;
+                    background: save-ta.has-hover ? Theme.bg-hover : Theme.bg-elevated;
+                    border-width: 1px;
+                    border-color: Theme.rule-strong;
+                    save-ta := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            if root.new-preset-name != "" {
+                                root.save-preset(root.new-preset-name);
+                                root.new-preset-name = "";
+                            }
+                        }
+                    }
+                    Text {
+                        x: 0px;
+                        y: 0px;
+                        width: parent.width;
+                        height: parent.height;
+                        text: "Simpan";
+                        color: Theme.ink;
+                        font-size: Theme.text-sm;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component SettingsOverlay inherits Rectangle {
+    in property <[string]> folders;
+    in property <int> crossfade-secs;
+    in property <bool> silence-trim-enabled;
+    in property <bool> lyrics-auto-fetch;
+    in property <bool> lyrics-save-sidecar;
+    in property <bool> minimize-to-tray;
+    in property <bool> visualizer-enabled: true;
+    in property <string> ytdlp-status-text;
+    in property <bool> is-dark;
+
+    callback close-requested();
+    callback add-folder();
+    callback remove-folder(string);
+    callback rescan-library();
+    callback set-crossfade-secs(int);
+    callback toggle-silence-trim();
+    callback toggle-lyrics-auto();
+    callback toggle-lyrics-sidecar();
+    callback toggle-minimize-tray();
+    callback toggle-visualizer();
+    callback toggle-theme();
+    callback update-ytdlp();
+
+    background: Theme.bg-scrim;
+    TouchArea { clicked => { root.close-requested(); } }
+
+    Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: min(580px, parent.width - 40px);
+        height: min(552px, parent.height - 48px);
+        background: Theme.bg-glass-modal;
+        border-radius: Theme.radius-xl;
+        border-width: 1px;
+        border-color: Theme.rule-strong;
+        drop-shadow-blur: 32px;
+        drop-shadow-offset-y: 12px;
+        drop-shadow-color: Theme.glass-shadow;
+        clip: true;
+
+        TouchArea {}
+
+        Rectangle {
+            x: 0px;
+            y: 0px;
+            width: parent.width;
+            height: parent.height;
+            background: @linear-gradient(135deg, Theme.glass-sheen-top 0%, Theme.glass-sheen-mid 35%, transparent 70%);
+        }
+
+        Rectangle {
+            x: 20px;
+            y: 0px;
+            width: parent.width - 40px;
+            height: 1px;
+            background: Theme.glass-highlight;
+        }
+
+        VerticalLayout {
+            padding: Theme.space-lg;
+            spacing: Theme.space-md;
+
+            HorizontalLayout {
+                Text {
+                    text: "Pengaturan Oplos";
+                    color: Theme.ink;
+                    font-size: Theme.text-lg;
+                    font-weight: 600;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                    min-width: 0px;
+                    overflow: elide;
+                }
+                Rectangle {
+                    width: 32px;
+                    height: 32px;
+                    border-radius: Theme.radius-md;
+                    background: cl-ta.has-hover ? Theme.bg-hover : transparent;
+                    cl-ta := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.close-requested(); }
+                    }
+                    IconClose {
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                    }
+                }
+            }
+
+            settings-scroll := ScrollView {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    width: settings-scroll.visible-width;
+                    spacing: Theme.space-md;
+
+                    // Folders
+                    VerticalLayout {
+                        spacing: Theme.space-xs;
+                        HorizontalLayout {
+                            spacing: Theme.space-xs;
+                            Text {
+                                text: "Folder Musik Lokal";
+                                color: Theme.ink;
+                                font-size: Theme.text-base;
+                                font-weight: 600;
+                                vertical-alignment: center;
+                                horizontal-stretch: 1;
+                                min-width: 0px;
+                                overflow: elide;
+                            }
+                            Rectangle {
+                                width: 122px;
+                                height: 30px;
+                                border-radius: Theme.radius-md;
+                                background: add-ta.has-hover ? Theme.accent-hover : Theme.accent;
+                                add-ta := TouchArea {
+                                    mouse-cursor: pointer;
+                                    clicked => { root.add-folder(); }
+                                }
+                                Text {
+                                    x: 0px;
+                                    y: 0px;
+                                    width: parent.width;
+                                    height: parent.height;
+                                    text: "+ Tambah Folder";
+                                    color: Theme.accent-ink;
+                                    font-size: Theme.text-xs;
+                                    font-weight: 600;
+                                    vertical-alignment: center;
+                                    horizontal-alignment: center;
+                                }
+                            }
+                            Rectangle {
+                                width: 80px;
+                                height: 30px;
+                                border-radius: Theme.radius-md;
+                                background: scan-ta.has-hover ? Theme.bg-hover : Theme.bg-elevated;
+                                border-width: 1px;
+                                border-color: Theme.rule-strong;
+                                scan-ta := TouchArea {
+                                    mouse-cursor: pointer;
+                                    clicked => { root.rescan-library(); }
+                                }
+                                Text {
+                                    x: 0px;
+                                    y: 0px;
+                                    width: parent.width;
+                                    height: parent.height;
+                                    text: "Pindai";
+                                    color: Theme.ink;
+                                    font-size: Theme.text-xs;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                }
+                            }
+                        }
+
+                        if root.folders.length == 0: Rectangle {
+                            height: 40px;
+                            border-radius: Theme.radius-md;
+                            background: Theme.bg-input;
+                            border-width: 1px;
+                            border-color: Theme.rule;
+                            Text {
+                                x: 8px;
+                                y: 0px;
+                                width: parent.width - 16px;
+                                height: parent.height;
+                                text: "Belum ada folder musik ditambahkan.";
+                                color: Theme.ink-muted;
+                                font-size: Theme.text-sm;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                                overflow: elide;
+                            }
+                        }
+
+                        for folder in root.folders: Rectangle {
+                            height: 36px;
+                            border-radius: Theme.radius-md;
+                            background: Theme.bg-input;
+                            border-width: 1px;
+                            border-color: Theme.rule;
+                            clip: true;
+                            HorizontalLayout {
+                                padding-left: Theme.space-sm;
+                                padding-right: Theme.space-xs;
+                                spacing: Theme.space-xs;
+                                Text {
+                                    text: folder;
+                                    color: Theme.ink-secondary;
+                                    font-size: Theme.text-sm;
+                                    vertical-alignment: center;
+                                    horizontal-stretch: 1;
+                                    min-width: 0px;
+                                    overflow: elide;
+                                }
+                                Rectangle {
+                                    width: 28px;
+                                    height: 28px;
+                                    y: (parent.height - self.height) / 2;
+                                    border-radius: Theme.radius-sm;
+                                    background: rm-ta.has-hover ? Theme.danger-soft : transparent;
+                                    rm-ta := TouchArea {
+                                        mouse-cursor: pointer;
+                                        clicked => { root.remove-folder(folder); }
+                                    }
+                                    IconClose {
+                                        x: (parent.width - self.width) / 2;
+                                        y: (parent.height - self.height) / 2;
+                                        stroke-color: Theme.danger;
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Rectangle { height: 1px; background: Theme.rule; }
+
+                    // Audio DSP
+                    VerticalLayout {
+                        spacing: Theme.space-xs;
+                        Text {
+                            text: "Audio & Transisi";
+                            color: Theme.ink;
+                            font-size: Theme.text-base;
+                            font-weight: 600;
+                        }
+                        HorizontalLayout {
+                            spacing: Theme.space-sm;
+                            Text {
+                                text: "Crossfade: " + root.crossfade-secs + " detik" + (root.crossfade-secs == 0 ? " (Gapless)" : "");
+                                color: Theme.ink-secondary;
+                                font-size: Theme.text-sm;
+                                vertical-alignment: center;
+                                horizontal-stretch: 1;
+                                min-width: 0px;
+                                overflow: elide;
+                            }
+                            Rectangle {
+                                width: 32px; height: 28px;
+                                border-radius: Theme.radius-sm;
+                                background: m-ta.has-hover ? Theme.bg-hover : Theme.bg-elevated;
+                                border-width: 1px;
+                                border-color: Theme.rule;
+                                m-ta := TouchArea {
+                                    mouse-cursor: pointer;
+                                    clicked => { root.set-crossfade-secs(max(0, root.crossfade-secs - 1)); }
+                                }
+                                Text {
+                                    x: 0px; y: 0px; width: parent.width; height: parent.height;
+                                    text: "−"; color: Theme.ink; horizontal-alignment: center; vertical-alignment: center;
+                                }
+                            }
+                            Rectangle {
+                                width: 32px; height: 28px;
+                                border-radius: Theme.radius-sm;
+                                background: p-ta.has-hover ? Theme.bg-hover : Theme.bg-elevated;
+                                border-width: 1px;
+                                border-color: Theme.rule;
+                                p-ta := TouchArea {
+                                    mouse-cursor: pointer;
+                                    clicked => { root.set-crossfade-secs(min(12, root.crossfade-secs + 1)); }
+                                }
+                                Text {
+                                    x: 0px; y: 0px; width: parent.width; height: parent.height;
+                                    text: "+"; color: Theme.ink; horizontal-alignment: center; vertical-alignment: center;
+                                }
+                            }
+                        }
+                        ToggleRow {
+                            label: "Auto-trim hening di akhir lagu (>= 4 dtk, -50 dBFS)";
+                            checked: root.silence-trim-enabled;
+                            toggled => { root.toggle-silence-trim(); }
+                        }
+                    }
+
+                    Rectangle { height: 1px; background: Theme.rule; }
+
+                    // Lyrics & System
+                    VerticalLayout {
+                        spacing: Theme.space-xs;
+                        Text {
+                            text: "Lirik & Tampilan";
+                            color: Theme.ink;
+                            font-size: Theme.text-base;
+                            font-weight: 600;
+                        }
+                        ToggleRow {
+                            label: "Ambil lirik otomatis dari LRCLIB";
+                            checked: root.lyrics-auto-fetch;
+                            toggled => { root.toggle-lyrics-auto(); }
+                        }
+                        ToggleRow {
+                            label: "Simpan hasil lirik sebagai file .lrc di samping lagu lokal";
+                            checked: root.lyrics-save-sidecar;
+                            toggled => { root.toggle-lyrics-sidecar(); }
+                        }
+                        ToggleRow {
+                            label: "Tema gelap (nonaktifkan untuk tema kaca terang)";
+                            checked: root.is-dark;
+                            toggled => { root.toggle-theme(); }
+                        }
+                        ToggleRow {
+                            label: "Visualizer aurora & spektrum bergerak di latar belakang";
+                            checked: root.visualizer-enabled;
+                            toggled => { root.toggle-visualizer(); }
+                        }
+                        ToggleRow {
+                            label: "Perkecil ke system tray saat ditutup";
+                            checked: root.minimize-to-tray;
+                            toggled => { root.toggle-minimize-tray(); }
+                        }
+                    }
+
+                    Rectangle { height: 1px; background: Theme.rule; }
+
+                    // yt-dlp
+                    HorizontalLayout {
+                        spacing: Theme.space-sm;
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            min-width: 0px;
+                            Text {
+                                text: "Komponen Streaming (yt-dlp)";
+                                color: Theme.ink;
+                                font-size: Theme.text-base;
+                                font-weight: 600;
+                                overflow: elide;
+                            }
+                            Text {
+                                text: root.ytdlp-status-text;
+                                color: Theme.ink-muted;
+                                font-size: Theme.text-xs;
+                                wrap: word-wrap;
+                            }
+                        }
+                        Rectangle {
+                            width: 132px;
+                            height: 32px;
+                            y: (parent.height - self.height) / 2;
+                            border-radius: Theme.radius-md;
+                            background: upd-ta.has-hover ? Theme.bg-hover : Theme.bg-elevated;
+                            border-width: 1px;
+                            border-color: Theme.rule-strong;
+                            upd-ta := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { root.update-ytdlp(); }
+                            }
+                            Text {
+                                x: 0px;
+                                y: 0px;
+                                width: parent.width;
+                                height: parent.height;
+                                text: "Perbarui yt-dlp";
+                                color: Theme.ink;
+                                font-size: Theme.text-xs;
+                                font-weight: 500;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component SleepTimerOverlay inherits Rectangle {
+    in property <string> status-text;
+    callback close-requested();
+    callback set-minutes(int);
+    callback cancel-timer();
+
+    background: Theme.bg-scrim;
+    TouchArea { clicked => { root.close-requested(); } }
+
+    Rectangle {
+        x: parent.width - self.width - Theme.space-lg;
+        y: parent.height - self.height - 92px;
+        width: 268px;
+        height: max(272px, sleep-layout.preferred-height);
+        background: Theme.bg-glass-modal;
+        border-radius: Theme.radius-xl;
+        border-width: 1px;
+        border-color: Theme.rule-strong;
+        drop-shadow-blur: 24px;
+        drop-shadow-offset-y: 8px;
+        drop-shadow-color: Theme.glass-shadow;
+        clip: true;
+
+        TouchArea {}
+
+        Rectangle {
+            x: 0px;
+            y: 0px;
+            width: parent.width;
+            height: parent.height;
+            background: @linear-gradient(135deg, Theme.glass-sheen-top 0%, Theme.glass-sheen-mid 35%, transparent 70%);
+        }
+
+        Rectangle {
+            x: 16px;
+            y: 0px;
+            width: parent.width - 32px;
+            height: 1px;
+            background: Theme.glass-highlight;
+        }
+
+        sleep-layout := VerticalLayout {
+            padding: Theme.space-md;
+            spacing: Theme.space-xs;
+
+            Text {
+                text: "Sleep Timer (Fade-out)";
+                color: Theme.ink;
+                font-size: Theme.text-base;
+                font-weight: 600;
+                overflow: elide;
+            }
+            Text {
+                text: root.status-text;
+                color: Theme.ink-muted;
+                font-size: Theme.text-xs;
+                overflow: elide;
+            }
+
+            for mins in [15, 30, 45, 60]: Rectangle {
+                height: 32px;
+                border-radius: Theme.radius-sm;
+                background: m-ta.has-hover ? Theme.bg-hover : Theme.bg-elevated;
+                border-width: 1px;
+                border-color: Theme.rule;
+                m-ta := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.set-minutes(mins); root.close-requested(); }
+                }
+                Text {
+                    x: 0px;
+                    y: 0px;
+                    width: parent.width;
+                    height: parent.height;
+                    text: mins + " menit";
+                    color: Theme.ink;
+                    font-size: Theme.text-sm;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
+
+            Rectangle {
+                height: 32px;
+                border-radius: Theme.radius-sm;
+                background: c-ta.has-hover ? Theme.danger-soft : transparent;
+                border-width: 1px;
+                border-color: Theme.rule;
+                c-ta := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.cancel-timer(); root.close-requested(); }
+                }
+                Text {
+                    x: 0px;
+                    y: 0px;
+                    width: parent.width;
+                    height: parent.height;
+                    text: "Matikan timer";
+                    color: Theme.danger;
+                    font-size: Theme.text-xs;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
+        }
+    }
+}
+
+export component PlaylistConfirmOverlay inherits Rectangle {
+    in property <string> playlist-title;
+    in property <int> count;
+    callback confirm();
+    callback cancel();
+
+    background: Theme.bg-scrim;
+    TouchArea { clicked => { root.cancel(); } }
+
+    Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: min(400px, parent.width - 40px);
+        height: max(180px, confirm-layout.preferred-height);
+        background: Theme.bg-glass-modal;
+        border-radius: Theme.radius-xl;
+        border-width: 1px;
+        border-color: Theme.rule-strong;
+        drop-shadow-blur: 28px;
+        drop-shadow-offset-y: 10px;
+        drop-shadow-color: Theme.glass-shadow;
+        clip: true;
+
+        TouchArea {}
+
+        Rectangle {
+            x: 0px;
+            y: 0px;
+            width: parent.width;
+            height: parent.height;
+            background: @linear-gradient(135deg, Theme.glass-sheen-top 0%, Theme.glass-sheen-mid 35%, transparent 70%);
+        }
+
+        Rectangle {
+            x: 18px;
+            y: 0px;
+            width: parent.width - 36px;
+            height: 1px;
+            background: Theme.glass-highlight;
+        }
+
+        confirm-layout := VerticalLayout {
+            padding: Theme.space-lg;
+            spacing: Theme.space-md;
+
+            Text {
+                text: "Impor Playlist Stream";
+                color: Theme.ink;
+                font-size: Theme.text-md;
+                font-weight: 600;
+            }
+            Text {
+                text: "Tambahkan " + root.count + " lagu dari \"" + root.playlist-title + "\" ke library dan playlist baru?";
+                color: Theme.ink-secondary;
+                font-size: Theme.text-sm;
+                wrap: word-wrap;
+                vertical-stretch: 1;
+            }
+            HorizontalLayout {
+                spacing: Theme.space-xs;
+                alignment: end;
+                Rectangle {
+                    width: 84px; height: 32px;
+                    border-radius: Theme.radius-md;
+                    background: no-ta.has-hover ? Theme.bg-hover : Theme.bg-elevated;
+                    border-width: 1px;
+                    border-color: Theme.rule;
+                    no-ta := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.cancel(); }
+                    }
+                    Text {
+                        x: 0px; y: 0px; width: parent.width; height: parent.height;
+                        text: "Batal"; color: Theme.ink-secondary; font-size: Theme.text-sm; horizontal-alignment: center; vertical-alignment: center;
+                    }
+                }
+                Rectangle {
+                    width: 112px; height: 32px;
+                    border-radius: Theme.radius-md;
+                    background: yes-ta.has-hover ? Theme.accent-hover : Theme.accent;
+                    yes-ta := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.confirm(); }
+                    }
+                    Text {
+                        x: 0px; y: 0px; width: parent.width; height: parent.height;
+                        text: "Tambahkan"; color: Theme.accent-ink; font-size: Theme.text-sm; font-weight: 600; horizontal-alignment: center; vertical-alignment: center;
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component ShortcutsOverlay inherits Rectangle {
+    callback close-requested();
+
+    background: Theme.bg-scrim;
+    TouchArea { clicked => { root.close-requested(); } }
+
+    Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: min(520px, parent.width - 40px);
+        height: min(480px, parent.height - 48px);
+        background: Theme.bg-glass-modal;
+        border-radius: Theme.radius-xl;
+        border-width: 1px;
+        border-color: Theme.rule-strong;
+        drop-shadow-blur: 32px;
+        drop-shadow-offset-y: 12px;
+        drop-shadow-color: Theme.glass-shadow;
+        clip: true;
+
+        TouchArea {}
+
+        Rectangle {
+            x: 0px;
+            y: 0px;
+            width: parent.width;
+            height: parent.height;
+            background: @linear-gradient(135deg, Theme.glass-sheen-top 0%, Theme.glass-sheen-mid 35%, transparent 70%);
+        }
+
+        Rectangle {
+            x: 20px;
+            y: 0px;
+            width: parent.width - 40px;
+            height: 1px;
+            background: Theme.glass-highlight;
+        }
+
+        VerticalLayout {
+            padding: Theme.space-lg;
+            spacing: Theme.space-md;
+
+            HorizontalLayout {
+                Text {
+                    text: "Pintasan Keyboard (Keybind)";
+                    color: Theme.ink;
+                    font-size: Theme.text-lg;
+                    font-weight: 600;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                    min-width: 0px;
+                    overflow: elide;
+                }
+                Rectangle {
+                    width: 32px;
+                    height: 32px;
+                    border-radius: Theme.radius-md;
+                    background: x-ta.has-hover ? Theme.bg-hover : transparent;
+                    x-ta := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.close-requested(); }
+                    }
+                    IconClose {
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                    }
+                }
+            }
+
+            sc-scroll := ScrollView {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    width: sc-scroll.visible-width;
+                    spacing: 6px;
+                    for item in [
+                        { key: "Space / K", desc: "Play / Pause lagu" },
+                        { key: "N / Ctrl + →", desc: "Lagu berikutnya (Next)" },
+                        { key: "P / Ctrl + ←", desc: "Lagu sebelumnya / ulang dari awal (Prev)" },
+                        { key: "S", desc: "Hentikan pemutaran (Stop)" },
+                        { key: "← / J  &  → / L", desc: "Mundur / Maju 5 detik (+Shift: 15 detik)" },
+                        { key: "Ctrl + ↑ / ↓  atau  + / -", desc: "Naikkan / Turunkan volume (+5% / -5%)" },
+                        { key: "M", desc: "Bisukan / Bunyikan audio (Mute)" },
+                        { key: "H", desc: "Aktif / Nonaktifkan Acak (Shuffle)" },
+                        { key: "R", desc: "Ganti mode Ulangi (Off / All / One)" },
+                        { key: "Ctrl + F", desc: "Fokus kolom pencarian lagu" },
+                        { key: "Ctrl + U", desc: "Fokus kolom tempel tautan stream" },
+                        { key: "Ctrl + B / Ctrl + L", desc: "Tampilkan / sembunyikan panel kanan" },
+                        { key: "Ctrl + 1 / 2 / 3", desc: "Buka tab Libretto / Antrean / Info" },
+                        { key: "Ctrl + D  /  Ctrl + E", desc: "Buka Output Audio / Equalizer" },
+                        { key: "Ctrl + ,  /  Ctrl + M", desc: "Buka Pengaturan / Mode Mini" },
+                        { key: "F1 / ?  &  Esc", desc: "Buka panduan keybind / Tutup popup" },
+                        { key: "Tombol Media Keyboard", desc: "Play/Pause, Next, Prev, Stop global Windows" },
+                    ]: Rectangle {
+                        min-height: 34px;
+                        border-radius: Theme.radius-sm;
+                        background: Theme.bg-input;
+                        border-width: 1px;
+                        border-color: Theme.rule;
+                        HorizontalLayout {
+                            padding-left: 10px;
+                            padding-right: 10px;
+                            padding-top: 6px;
+                            padding-bottom: 6px;
+                            spacing: 10px;
+                            Rectangle {
+                                width: 168px;
+                                height: 22px;
+                                border-radius: Theme.radius-sm;
+                                background: Theme.accent-soft;
+                                border-width: 1px;
+                                border-color: Theme.rule;
+                                Text {
+                                    x: 6px;
+                                    y: 0px;
+                                    width: parent.width - 12px;
+                                    height: parent.height;
+                                    text: item.key;
+                                    color: Theme.accent;
+                                    font-size: Theme.text-xs;
+                                    font-weight: 600;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                    overflow: elide;
+                                }
+                            }
+                            Text {
+                                text: item.desc;
+                                color: Theme.ink-secondary;
+                                font-size: Theme.text-xs;
+                                vertical-alignment: center;
+                                horizontal-stretch: 1;
+                                min-width: 0px;
+                                wrap: word-wrap;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+component ContextMenuItem inherits Rectangle {
+    in property <string> label;
+    in property <string> trailing: "";
+    in property <bool> is-danger: false;
+    in property <bool> is-accent: false;
+    callback clicked();
+
+    height: 30px;
+    border-radius: Theme.radius-sm;
+    background: ta.has-hover ? (root.is-danger ? Theme.danger-soft : Theme.bg-hover) : transparent;
+    clip: true;
+
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 6px;
+
+        Text {
+            text: root.label;
+            color: root.is-danger ? Theme.danger : (root.is-accent ? Theme.accent : Theme.ink);
+            font-size: Theme.text-sm;
+            font-weight: root.is-danger ? 500 : 400;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+            min-width: 0px;
+            overflow: elide;
+        }
+
+        if root.trailing != "": Text {
+            text: root.trailing;
+            color: Theme.ink-muted;
+            font-size: Theme.text-xs;
+            vertical-alignment: center;
+        }
+    }
+}
+
+export component TrackContextMenuOverlay inherits Rectangle {
+    in property <length> anchor-x: 0px;
+    in property <length> anchor-y: 0px;
+    in property <string> track-title;
+    in property <string> track-artist;
+    in property <bool> is-stream: false;
+    in property <bool> is-unavailable: false;
+    in property <bool> in-playlist: false;
+    in property <[PlaylistItem]> playlists;
+
+    callback close-requested();
+    callback play-now();
+    callback play-next();
+    callback add-to-queue();
+    callback add-to-playlist(int);
+    callback recheck();
+    callback remove-from-playlist();
+    callback delete-from-list();
+
+    property <bool> show-playlists: false;
+
+    background: transparent;
+
+    TouchArea {
+        pointer-event(ev) => {
+            if ev.kind == PointerEventKind.down {
+                root.close-requested();
+            }
+        }
+    }
+
+    Rectangle {
+        x: clamp(root.anchor-x, 12px, max(12px, parent.width - self.width - 12px));
+        y: clamp(root.anchor-y, 12px, max(12px, parent.height - self.height - 12px));
+        width: 248px;
+        height: ctx-layout.preferred-height;
+        background: Theme.bg-glass-modal;
+        border-radius: Theme.radius-lg;
+        border-width: 1px;
+        border-color: Theme.rule-strong;
+        drop-shadow-blur: 24px;
+        drop-shadow-offset-y: 8px;
+        drop-shadow-color: Theme.glass-shadow;
+        clip: true;
+
+        TouchArea {}
+
+        Rectangle {
+            x: 0px;
+            y: 0px;
+            width: parent.width;
+            height: parent.height;
+            background: @linear-gradient(135deg, Theme.glass-sheen-top 0%, Theme.glass-sheen-mid 35%, transparent 70%);
+        }
+
+        Rectangle {
+            x: 14px;
+            y: 0px;
+            width: parent.width - 28px;
+            height: 1px;
+            background: Theme.glass-highlight;
+        }
+
+        ctx-layout := VerticalLayout {
+            padding: 6px;
+            spacing: 2px;
+
+            // Track identity header
+            VerticalLayout {
+                padding-left: 10px;
+                padding-right: 10px;
+                padding-top: 4px;
+                padding-bottom: 6px;
+                spacing: 1px;
+                Text {
+                    text: root.track-title;
+                    color: Theme.ink;
+                    font-size: Theme.text-xs;
+                    font-weight: 600;
+                    overflow: elide;
+                }
+                if root.track-artist != "": Text {
+                    text: root.track-artist;
+                    color: Theme.ink-muted;
+                    font-size: Theme.text-xs;
+                    overflow: elide;
+                }
+            }
+
+            Rectangle { height: 1px; background: Theme.rule; }
+
+            if !root.is-unavailable: ContextMenuItem {
+                label: "Putar sekarang";
+                is-accent: true;
+                clicked => { root.play-now(); root.close-requested(); }
+            }
+
+            if !root.is-unavailable: ContextMenuItem {
+                label: "Putar berikutnya";
+                clicked => { root.play-next(); root.close-requested(); }
+            }
+
+            if !root.is-unavailable: ContextMenuItem {
+                label: "Tambah ke antrean";
+                clicked => { root.add-to-queue(); root.close-requested(); }
+            }
+
+            if !root.is-unavailable && root.playlists.length > 0: ContextMenuItem {
+                label: "Tambahkan ke playlist";
+                trailing: root.show-playlists ? "▾" : "▸";
+                clicked => { root.show-playlists = !root.show-playlists; }
+            }
+
+            if root.show-playlists && root.playlists.length > 0: Rectangle {
+                height: min(124px, root.playlists.length * 28px + 4px);
+                background: Theme.bg-input;
+                border-radius: Theme.radius-sm;
+                border-width: 1px;
+                border-color: Theme.rule;
+                clip: true;
+
+                pl-ctx-scroll := ScrollView {
+                    x: 0px;
+                    y: 0px;
+                    width: parent.width;
+                    height: parent.height;
+                    VerticalLayout {
+                        width: pl-ctx-scroll.visible-width;
+                        padding: 2px;
+                        spacing: 1px;
+                        for pl in root.playlists: Rectangle {
+                            height: 26px;
+                            border-radius: Theme.radius-sm;
+                            background: pli-ta.has-hover ? Theme.bg-hover : transparent;
+                            clip: true;
+                            pli-ta := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => {
+                                    root.add-to-playlist(pl.id);
+                                    root.close-requested();
+                                }
+                            }
+                            Text {
+                                x: 10px;
+                                y: 0px;
+                                width: parent.width - 20px;
+                                height: parent.height;
+                                text: "+ " + pl.name;
+                                color: Theme.ink-secondary;
+                                font-size: Theme.text-xs;
+                                vertical-alignment: center;
+                                overflow: elide;
+                            }
+                        }
+                    }
+                }
+            }
+
+            if root.is-stream || root.is-unavailable: ContextMenuItem {
+                label: "Cek ulang tautan";
+                clicked => { root.recheck(); root.close-requested(); }
+            }
+
+            Rectangle { height: 1px; background: Theme.rule; }
+
+            if root.in-playlist: ContextMenuItem {
+                label: "Hapus dari playlist";
+                is-danger: true;
+                clicked => { root.remove-from-playlist(); root.close-requested(); }
+            }
+
+            ContextMenuItem {
+                label: "Hapus dari daftar";
+                is-danger: true;
+                clicked => { root.delete-from-list(); root.close-requested(); }
+            }
+        }
+    }
+}

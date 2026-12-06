@@ -1,0 +1,35 @@
+# Rust build artifacts
+/target/
+**/target/
+**/*.rs.bk
+*.pdb
+spikes/s1_out.txt
+
+# AI assistant & design-tool metadata/configs
+.hallmark/
+.impeccable/
+.claude/
+.cursor/
+.gemini/
+.windsurf/
+.agent/
+.agents/
+.codex/
+.github/copilot-instructions.md
+AGENTS.md
+CLAUDE.md
+GEMINI.md
+
+# Environment, secrets & local runtime data
+.env
+.env.*
+*.db
+*.sqlite
+*.sqlite3
+*.log
+
+# IDE & OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

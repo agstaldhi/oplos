@@ -1,0 +1,12 @@
+[package]
+name = "oplos-lyrics"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+oplos-core = { workspace = true }
+lofty = { workspace = true }
+ureq = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+log = { workspace = true }

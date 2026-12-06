@@ -1,0 +1,2658 @@
+import { Theme } from "theme.slint";
+import { TrackRow, DeviceItem, PlaylistItem, FolderFilterItem, LyricRow, QueueRow, EqBandItem } from "types.slint";
+import {
+    OplosLogoMark, IconPlay, IconPause, IconPrev, IconNext, IconShuffle, IconRepeat,
+    IconSearch, IconVolume, IconMute, IconSpeaker, IconHeadphones, IconHdmi,
+    IconWarning, IconClose, IconEq, IconFolder, IconSettings, IconChevronDown
+} from "icons.slint";
+import {
+    OutputDeviceOverlay, EqualizerOverlay, SettingsOverlay, SleepTimerOverlay,
+    PlaylistConfirmOverlay, ShortcutsOverlay, TrackContextMenuOverlay
+} from "components/overlays.slint";
+import { ListView, ScrollView, LineEdit } from "std-widgets.slint";
+
+export { Theme, TrackRow, DeviceItem, PlaylistItem, LyricRow, QueueRow, EqBandItem }
+
+component AuroraBackdrop inherits Rectangle {
+    in property <image> blurred-cover;
+    in property <bool> has-cover: false;
+    in property <bool> visualizer-enabled: true;
+    in property <float> vis-phase: 0.0;
+    in property <float> vis-bass: 0.0;
+    in property <float> vis-mid: 0.0;
+    in property <float> vis-high: 0.0;
+    in property <float> vis-energy: 0.0;
+    in property <image> vis-wave;
+    in property <bool> compact-mode: false;
+
+    clip: true;
+    background: @linear-gradient(135deg, Theme.aurora-base-start 0%, Theme.aurora-base-mid 48%, Theme.aurora-base-end 100%);
+
+    // Moving liquid aurora ambient orbs (audio-reactive when playing)
+    Rectangle {
+        x: -parent.width * 0.14 + parent.width * 0.10 * sin(root.vis-phase * 1rad);
+        y: -parent.height * 0.22 + parent.height * 0.09 * cos(root.vis-phase * 0.7rad);
+        width: parent.width * (0.64 + root.vis-bass * 0.18);
+        height: self.width;
+        border-radius: self.width / 2;
+        opacity: 0.80 + root.vis-bass * 0.20;
+        background: @radial-gradient(circle, Theme.aurora-glow-1 0%, transparent 70%);
+    }
+
+    Rectangle {
+        x: parent.width * 0.44 - parent.width * 0.12 * cos(root.vis-phase * 0.85rad);
+        y: parent.height * 0.28 - parent.height * 0.10 * sin(root.vis-phase * 0.65rad);
+        width: parent.width * (0.60 + root.vis-mid * 0.18);
+        height: self.width;
+        border-radius: self.width / 2;
+        opacity: 0.78 + root.vis-mid * 0.22;
+        background: @radial-gradient(circle, Theme.aurora-glow-2 0%, transparent 70%);
+    }
+
+    Rectangle {
+        x: parent.width * 0.26 + parent.width * 0.14 * sin(root.vis-phase * 1.15rad + 1.4rad);
+        y: -parent.height * 0.26 + parent.height * 0.11 * sin(root.vis-phase * 0.9rad);
+        width: parent.width * (0.54 + root.vis-high * 0.18);
+        height: self.width;
+        border-radius: self.width / 2;
+        opacity: 0.76 + root.vis-high * 0.24;
+        background: @radial-gradient(circle, Theme.aurora-glow-3 0%, transparent 70%);
+    }
+
+    // Blurred album cover layer breathing subtly with music energy
+    if root.has-cover: Image {
+        x: -parent.width * root.vis-energy * 0.025;
+        y: -parent.height * root.vis-energy * 0.025;
+        width: parent.width * (1.0 + root.vis-energy * 0.05);
+        height: parent.height * (1.0 + root.vis-energy * 0.05);
+        source: root.blurred-cover;
+        image-fit: cover;
+        opacity: (Theme.is-dark ? 0.40 : 0.28) + root.vis-energy * 0.12;
+    }
+
+    // Translucent readability veil beneath the glowing waveform
+    Rectangle {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
+        height: parent.height;
+        background: Theme.backdrop-veil;
+    }
+
+    // Continuous glowing audio waveform (static straight line when idle/paused)
+    if root.visualizer-enabled: Image {
+        x: 0px;
+        y: root.compact-mode ? parent.height * 0.14 : parent.height * 0.26;
+        width: parent.width;
+        height: root.compact-mode ? parent.height * 0.72 : parent.height * 0.48;
+        source: root.vis-wave;
+        image-fit: fill;
+        opacity: clamp(0.45 + root.vis-energy * 0.55, 0.0, 1.0);
+    }
+}
+
+component SourceChip inherits Rectangle {
+    in property <string> label;
+    in property <bool> is-stream;
+
+    height: 22px;
+    width: 48px;
+    border-radius: Theme.radius-sm;
+    border-width: 1px;
+    border-color: Theme.rule;
+    clip: true;
+    background: !is-stream ? Theme.chip-local-bg
+        : label == "YT" ? Theme.chip-yt-bg
+        : label == "YTM" ? Theme.chip-ytm-bg
+        : label == "SC" ? Theme.chip-sc-bg
+        : label == "BC" ? Theme.chip-bc-bg
+        : Theme.chip-web-bg;
+
+    Text {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
+        height: parent.height;
+        text: root.label;
+        color: !is-stream ? Theme.chip-local-ink
+            : label == "YT" ? Theme.chip-yt-ink
+            : label == "YTM" ? Theme.chip-ytm-ink
+            : label == "SC" ? Theme.chip-sc-ink
+            : label == "BC" ? Theme.chip-bc-ink
+            : Theme.chip-web-ink;
+        font-size: Theme.text-xs;
+        font-weight: 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+}
+
+export component MiniWindow inherits Window {
+    title: "Oplos Mini";
+    width: 392px;
+    height: 164px;
+    always-on-top: true;
+    background: Theme.bg-ground;
+    forward-focus: mini-focus;
+
+    in property <string> track-title: "Belum ada lagu diputar";
+    in property <string> track-artist: "";
+    in property <string> active-lyric: "";
+    in property <bool> is-playing: false;
+    in property <image> blurred-cover;
+    in property <bool> has-cover: false;
+    in property <bool> visualizer-enabled: true;
+    in property <float> vis-phase: 0.0;
+    in property <float> vis-bass: 0.0;
+    in property <float> vis-mid: 0.0;
+    in property <float> vis-high: 0.0;
+    in property <float> vis-energy: 0.0;
+    in property <image> vis-wave;
+
+    callback toggle-pause();
+    callback prev-track();
+    callback next-track();
+    callback expand-main();
+
+    AuroraBackdrop {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
+        height: parent.height;
+        blurred-cover: root.blurred-cover;
+        has-cover: root.has-cover;
+        visualizer-enabled: root.visualizer-enabled;
+        vis-phase: root.vis-phase;
+        vis-bass: root.vis-bass;
+        vis-mid: root.vis-mid;
+        vis-high: root.vis-high;
+        vis-energy: root.vis-energy;
+        vis-wave: root.vis-wave;
+        compact-mode: true;
+    }
+
+    mini-focus := FocusScope {
+        x: 0px;
+        y: 0px;
+        width: root.width;
+        height: root.height;
+        capture-key-pressed(ev) => {
+            if ev.text == " " || ev.text == "k" || ev.text == "K" {
+                root.toggle-pause();
+                return accept;
+            }
+            if ev.text == Key.RightArrow || ev.text == "n" || ev.text == "N" {
+                root.next-track();
+                return accept;
+            }
+            if ev.text == Key.LeftArrow || ev.text == "p" || ev.text == "P" {
+                root.prev-track();
+                return accept;
+            }
+            if ev.text == Key.Escape {
+                root.expand-main();
+                return accept;
+            }
+            reject
+        }
+
+        VerticalLayout {
+            padding: Theme.space-sm;
+            spacing: Theme.space-xs;
+
+            Rectangle {
+                vertical-stretch: 1;
+                background: Theme.bg-surface;
+                border-radius: Theme.radius-xl;
+                border-width: 1px;
+                border-color: Theme.rule-strong;
+                clip: true;
+
+                // Diagonal liquid glass caustic sheen
+                Rectangle {
+                    x: 0px;
+                    y: 0px;
+                    width: parent.width;
+                    height: parent.height;
+                    background: @linear-gradient(135deg, Theme.glass-sheen-top 0%, Theme.glass-sheen-mid 38%, transparent 72%);
+                }
+
+                Rectangle {
+                    x: 18px;
+                    y: 0px;
+                    width: parent.width - 36px;
+                    height: 1px;
+                    background: Theme.glass-highlight;
+                }
+
+                VerticalLayout {
+                    padding: Theme.space-sm;
+                    spacing: Theme.space-xs;
+
+                    HorizontalLayout {
+                        spacing: Theme.space-xs;
+                        OplosLogoMark { size: 20px; y: (parent.height - self.height) / 2; }
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            min-width: 0px;
+                            alignment: center;
+                            Text {
+                                text: root.track-title;
+                                color: Theme.ink;
+                                font-size: Theme.text-base;
+                                font-weight: 600;
+                                overflow: elide;
+                            }
+                            if root.track-artist != "": Text {
+                                text: root.track-artist;
+                                color: Theme.ink-muted;
+                                font-size: Theme.text-xs;
+                                overflow: elide;
+                            }
+                        }
+                        Rectangle {
+                            width: 72px;
+                            height: 26px;
+                            y: (parent.height - self.height) / 2;
+                            border-radius: Theme.radius-pill;
+                            background: exp-ta.has-hover ? Theme.bg-hover : Theme.bg-elevated;
+                            border-width: 1px;
+                            border-color: Theme.rule-strong;
+                            exp-ta := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { root.expand-main(); }
+                            }
+                            Text {
+                                x: 0px;
+                                y: 0px;
+                                width: parent.width;
+                                height: parent.height;
+                                text: "Kembali";
+                                color: Theme.ink-secondary;
+                                font-size: Theme.text-xs;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        vertical-stretch: 1;
+                        background: Theme.bg-input;
+                        border-radius: Theme.radius-md;
+                        border-width: 1px;
+                        border-color: Theme.rule;
+                        clip: true;
+
+                        Text {
+                            x: 10px;
+                            y: 4px;
+                            width: parent.width - 20px;
+                            height: parent.height - 8px;
+                            text: root.active-lyric != "" ? root.active-lyric : "Lirik tersinkron akan tampil di sini";
+                            color: root.active-lyric != "" ? Theme.accent : Theme.ink-muted;
+                            font-size: Theme.text-sm;
+                            font-weight: 500;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                            wrap: word-wrap;
+                            overflow: elide;
+                        }
+                    }
+
+                    HorizontalLayout {
+                        alignment: center;
+                        spacing: Theme.space-md;
+                        Rectangle {
+                            width: 30px; height: 30px; border-radius: Theme.radius-pill;
+                            background: mp-ta.has-hover ? Theme.bg-hover : transparent;
+                            mp-ta := TouchArea { mouse-cursor: pointer; clicked => { root.prev-track(); } }
+                            IconPrev { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
+                        }
+                        Rectangle {
+                            width: 34px; height: 34px; border-radius: Theme.radius-pill;
+                            background: mpl-ta.has-hover ? Theme.accent-hover : Theme.accent;
+                            mpl-ta := TouchArea { mouse-cursor: pointer; clicked => { root.toggle-pause(); } }
+                            if root.is-playing: IconPause { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; fill-color: Theme.accent-ink; }
+                            if !root.is-playing: IconPlay { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; fill-color: Theme.accent-ink; }
+                        }
+                        Rectangle {
+                            width: 30px; height: 30px; border-radius: Theme.radius-pill;
+                            background: mn-ta.has-hover ? Theme.bg-hover : transparent;
+                            mn-ta := TouchArea { mouse-cursor: pointer; clicked => { root.next-track(); } }
+                            IconNext { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component MainWindow inherits Window {
+    title: "Oplos";
+    preferred-width: 1080px;
+    preferred-height: 680px;
+    min-width: 720px;
+    min-height: 480px;
+    background: Theme.bg-ground;
+    forward-focus: root-focus;
+
+    // Library & view state
+    in-out property <string> search-text: "";
+    in-out property <string> link-input-text: "";
+    in property <int> active-filter: 0; // 0=Semua, 1=Lokal, 2=Stream
+    in property <string> selected-folder-path: ""; // "" = tidak ada folder filter aktif
+    in property <int> selected-playlist-id: -1; // -1 = library
+    in property <string> view-title: "Semua lagu";
+    in property <int> count-all: 0;
+    in property <int> count-local: 0;
+    in property <int> count-stream: 0;
+    in property <[TrackRow]> tracks;
+    in property <[FolderFilterItem]> folder-filters;
+    in property <[PlaylistItem]> playlists;
+    in property <bool> is-scanning: false;
+
+    // Playback state
+    in property <bool> is-playing: false;
+    in property <bool> is-buffering: false;
+    in property <bool> shuffle-on: false;
+    in property <int> repeat-mode: 0; // 0=Off, 1=All, 2=One
+    in property <string> current-title: "Siap memutar";
+    in property <string> current-artist: "Pilih lagu atau tempel tautan stream";
+    in property <string> current-album: "";
+    in property <string> current-tech-summary: "";
+    in property <string> current-source-detail: "";
+    in property <image> current-cover;
+    in property <image> blurred-cover;
+    in property <bool> has-cover: false;
+    in property <float> progress-ratio: 0.0;
+    in property <string> elapsed-text: "0:00";
+    in property <string> duration-text: "0:00";
+    in property <float> volume: 0.8;
+    in property <bool> is-muted: false;
+
+    // Output device state
+    in property <string> active-device-name: "Default Windows";
+    in property <string> active-device-form-factor: "speakers";
+    in property <bool> is-device-switching: false;
+    in property <[DeviceItem]> devices;
+    in property <bool> follow-windows-default: true;
+    in property <bool> remember-device-profiles: true;
+    in property <bool> auto-switch-device: false;
+
+    // Right panel: Libretto / Antrean / Info Teknis
+    in-out property <bool> right-panel-visible: true;
+    in-out property <int> right-tab: 0; // 0=Lirik, 1=Antrean, 2=Info Teknis
+    in property <[LyricRow]> lyrics-lines;
+    in property <string> lyrics-status: "Belum ada lirik";
+    in property <int> lyrics-offset-ms: 0;
+    in property <[QueueRow]> queue-items;
+
+    // EQ, Crossfade, Settings, Sleep Timer
+    in property <bool> eq-enabled: false;
+    in property <bool> eq-auto-preamp: true;
+    in property <string> eq-active-preset: "Flat";
+    in property <[string]> eq-preset-names: ["Flat"];
+    in property <[EqBandItem]> eq-bands;
+    in property <string> eq-preamp-label: "Auto-preamp anti-clipping (0 dB)";
+    in property <[string]> library-folders;
+    in property <int> crossfade-secs: 3;
+    in property <bool> silence-trim-enabled: true;
+    in property <bool> lyrics-auto-fetch: true;
+    in property <bool> lyrics-save-sidecar: false;
+    in property <bool> minimize-to-tray: false;
+    in property <bool> visualizer-enabled: true;
+    in property <float> vis-phase: 0.0;
+    in property <float> vis-bass: 0.0;
+    in property <float> vis-mid: 0.0;
+    in property <float> vis-high: 0.0;
+    in property <float> vis-energy: 0.0;
+    in property <image> vis-wave;
+    in property <string> ytdlp-status-text: "Memeriksa yt-dlp...";
+    in property <string> sleep-timer-label: "";
+
+    // Popups & notifications
+    in-out property <bool> show-device-popup: false;
+    in-out property <bool> show-eq-overlay: false;
+    in-out property <bool> show-settings-overlay: false;
+    in-out property <bool> show-sleep-popup: false;
+    in-out property <bool> show-shortcuts-overlay: false;
+    in-out property <bool> show-track-ctx-menu: false;
+    in-out property <length> ctx-menu-x: 0px;
+    in-out property <length> ctx-menu-y: 0px;
+    in-out property <int> ctx-track-id: -1;
+    in-out property <int> ctx-row-index: -1;
+    in-out property <string> ctx-track-title: "";
+    in-out property <string> ctx-track-artist: "";
+    in-out property <bool> ctx-track-is-stream: false;
+    in-out property <bool> ctx-track-is-unavailable: false;
+    in-out property <bool> show-new-playlist-bar: false;
+    in property <string> smart-paste-url: "";
+    in property <string> stream-banner-text: "";
+    in property <string> toast-text: "";
+    in property <bool> toast-is-error: false;
+    in property <bool> show-playlist-confirm: false;
+    in property <string> pending-playlist-title: "";
+    in property <int> pending-playlist-count: 0;
+
+    // Callbacks to Rust Core
+    callback search-changed(string);
+    callback filter-selected(int);
+    callback folder-selected(string);
+    callback playlist-selected(int);
+    callback create-playlist(string);
+    callback delete-playlist(int);
+    callback import-m3u();
+    callback export-m3u(int);
+    callback play-track-at(int); // index in filtered list
+    callback play-next-track(int);
+    callback add-to-queue(int);
+    callback add-to-active-playlist(int);
+    callback add-track-to-playlist(int, int); // track-id, playlist-id
+    callback remove-from-playlist(int, int); // track-id, row-index (0-based)
+    callback delete-track-from-list(int); // track-id
+    callback recheck-track(int);
+    callback add-link(string);
+    callback toggle-pause();
+    callback stop-playback();
+    callback prev-track();
+    callback next-track();
+    callback seek-ratio(float);
+    callback seek-by-ms(int);
+    callback set-volume(float);
+    callback toggle-mute();
+    callback toggle-shuffle();
+    callback cycle-repeat();
+    callback select-follow-default();
+    callback select-device(string);
+    callback toggle-remember-profiles();
+    callback toggle-auto-switch();
+    callback seek-lyric-ms(int);
+    callback adjust-lyrics-offset(int);
+    callback fetch-lyrics-manual();
+    callback play-queue-index(int);
+    callback remove-queue-index(int);
+    callback move-queue-item(int, int);
+    callback clear-queue();
+    callback toggle-eq-enabled();
+    callback toggle-eq-auto-preamp();
+    callback select-eq-preset(string);
+    callback set-eq-band(int, float);
+    callback save-eq-preset(string);
+    callback add-folder();
+    callback remove-folder(string);
+    callback rescan-library();
+    callback set-crossfade-secs(int);
+    callback toggle-silence-trim();
+    callback toggle-lyrics-auto();
+    callback toggle-lyrics-sidecar();
+    callback toggle-minimize-tray();
+    callback toggle-visualizer();
+    callback toggle-theme();
+    callback update-ytdlp();
+    callback set-sleep-minutes(int);
+    callback cancel-sleep-timer();
+    callback open-mini-mode();
+    callback accept-smart-paste();
+    callback dismiss-smart-paste();
+    callback confirm-playlist-import();
+    callback cancel-playlist-import();
+    callback check-smart-paste-shortcut();
+
+    property <string> new-playlist-name: "";
+
+    AuroraBackdrop {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
+        height: parent.height;
+        blurred-cover: root.blurred-cover;
+        has-cover: root.has-cover;
+        visualizer-enabled: root.visualizer-enabled;
+        vis-phase: root.vis-phase;
+        vis-bass: root.vis-bass;
+        vis-mid: root.vis-mid;
+        vis-high: root.vis-high;
+        vis-energy: root.vis-energy;
+        vis-wave: root.vis-wave;
+        compact-mode: false;
+    }
+
+    root-focus := FocusScope {
+        x: 0px;
+        y: 0px;
+        width: root.width;
+        height: root.height;
+        capture-key-pressed(ev) => {
+            if ev.text == Key.Escape {
+                if root.show-track-ctx-menu {
+                    root.show-track-ctx-menu = false;
+                    root-focus.focus();
+                    return accept;
+                }
+                if root.show-shortcuts-overlay {
+                    root.show-shortcuts-overlay = false;
+                    root-focus.focus();
+                    return accept;
+                }
+                if root.show-playlist-confirm {
+                    root.cancel-playlist-import();
+                    root-focus.focus();
+                    return accept;
+                }
+                if root.show-sleep-popup {
+                    root.show-sleep-popup = false;
+                    root-focus.focus();
+                    return accept;
+                }
+                if root.show-settings-overlay {
+                    root.show-settings-overlay = false;
+                    root-focus.focus();
+                    return accept;
+                }
+                if root.show-eq-overlay {
+                    root.show-eq-overlay = false;
+                    root-focus.focus();
+                    return accept;
+                }
+                if root.show-device-popup {
+                    root.show-device-popup = false;
+                    root-focus.focus();
+                    return accept;
+                }
+                if root.show-new-playlist-bar {
+                    root.show-new-playlist-bar = false;
+                    root-focus.focus();
+                    return accept;
+                }
+                if search-field.has-focus || link-field.has-focus {
+                    root-focus.focus();
+                    return accept;
+                }
+                return reject;
+            }
+
+            let is-typing = search-field.has-focus || link-field.has-focus || root.show-new-playlist-bar;
+
+            if ev.text == Key.F1 {
+                root.show-shortcuts-overlay = !root.show-shortcuts-overlay;
+                return accept;
+            }
+            if ev.modifiers.control && (ev.text == "f" || ev.text == "F") {
+                search-field.focus();
+                return accept;
+            }
+            if ev.modifiers.control && (ev.text == "u" || ev.text == "U") {
+                link-field.focus();
+                return accept;
+            }
+            if ev.modifiers.control && (ev.text == "d" || ev.text == "D") {
+                root.show-device-popup = !root.show-device-popup;
+                return accept;
+            }
+            if ev.modifiers.control && (ev.text == "l" || ev.text == "L" || ev.text == "b" || ev.text == "B") {
+                root.right-panel-visible = !root.right-panel-visible;
+                return accept;
+            }
+            if ev.modifiers.control && (ev.text == "e" || ev.text == "E") {
+                root.show-eq-overlay = !root.show-eq-overlay;
+                return accept;
+            }
+            if ev.modifiers.control && ev.text == "," {
+                root.show-settings-overlay = !root.show-settings-overlay;
+                return accept;
+            }
+            if ev.modifiers.control && (ev.text == "m" || ev.text == "M") {
+                root.open-mini-mode();
+                return accept;
+            }
+            if ev.modifiers.control && ev.text == "1" {
+                root.right-panel-visible = true;
+                root.right-tab = 0;
+                return accept;
+            }
+            if ev.modifiers.control && ev.text == "2" {
+                root.right-panel-visible = true;
+                root.right-tab = 1;
+                return accept;
+            }
+            if ev.modifiers.control && ev.text == "3" {
+                root.right-panel-visible = true;
+                root.right-tab = 2;
+                return accept;
+            }
+            if ev.modifiers.control && (ev.text == "v" || ev.text == "V") && !is-typing {
+                root.check-smart-paste-shortcut();
+                return accept;
+            }
+            if ev.modifiers.control && ev.text == Key.LeftArrow {
+                root.prev-track();
+                return accept;
+            }
+            if ev.modifiers.control && ev.text == Key.RightArrow {
+                root.next-track();
+                return accept;
+            }
+            if ev.modifiers.control && ev.text == Key.UpArrow {
+                root.set-volume(min(1.0, root.volume + 0.05));
+                return accept;
+            }
+            if ev.modifiers.control && ev.text == Key.DownArrow {
+                root.set-volume(max(0.0, root.volume - 0.05));
+                return accept;
+            }
+
+            // Single-key media controls (skipped while typing in text inputs or preset name modal)
+            if !is-typing && !root.show-eq-overlay {
+                if ev.text == " " || ev.text == "k" || ev.text == "K" {
+                    root.toggle-pause();
+                    return accept;
+                }
+                if ev.text == "n" || ev.text == "N" {
+                    root.next-track();
+                    return accept;
+                }
+                if ev.text == "p" || ev.text == "P" {
+                    root.prev-track();
+                    return accept;
+                }
+                if ev.text == "s" || ev.text == "S" {
+                    root.stop-playback();
+                    return accept;
+                }
+                if ev.text == "m" || ev.text == "M" {
+                    root.toggle-mute();
+                    return accept;
+                }
+                if ev.text == "h" || ev.text == "H" {
+                    root.toggle-shuffle();
+                    return accept;
+                }
+                if ev.text == "r" || ev.text == "R" {
+                    root.cycle-repeat();
+                    return accept;
+                }
+                if ev.text == "?" {
+                    root.show-shortcuts-overlay = !root.show-shortcuts-overlay;
+                    return accept;
+                }
+                if ev.text == "=" || ev.text == "+" {
+                    root.set-volume(min(1.0, root.volume + 0.05));
+                    return accept;
+                }
+                if ev.text == "-" || ev.text == "_" {
+                    root.set-volume(max(0.0, root.volume - 0.05));
+                    return accept;
+                }
+                if ev.text == Key.LeftArrow || ev.text == "j" || ev.text == "J" {
+                    root.seek-by-ms(ev.modifiers.shift ? -15000 : -5000);
+                    return accept;
+                }
+                if ev.text == Key.RightArrow || ev.text == "l" || ev.text == "L" {
+                    root.seek-by-ms(ev.modifiers.shift ? 15000 : 5000);
+                    return accept;
+                }
+            }
+            reject
+        }
+
+        VerticalLayout {
+            padding: 10px;
+            spacing: 10px;
+
+            // 1. TOP LIQUID GLASS BAR (58px)
+            Rectangle {
+                height: 58px;
+                background: Theme.bg-rail;
+                border-radius: Theme.radius-xl;
+                border-width: 1px;
+                border-color: Theme.rule-strong;
+                drop-shadow-blur: 20px;
+                drop-shadow-offset-y: 5px;
+                drop-shadow-color: Theme.glass-shadow;
+                clip: true;
+
+                Rectangle {
+                    x: 0px;
+                    y: 0px;
+                    width: parent.width;
+                    height: parent.height;
+                    background: @linear-gradient(135deg, Theme.glass-sheen-top 0%, Theme.glass-sheen-mid 35%, transparent 68%);
+                }
+
+                Rectangle {
+                    x: 22px;
+                    y: 0px;
+                    width: parent.width - 44px;
+                    height: 1px;
+                    background: Theme.glass-highlight;
+                }
+
+                Rectangle {
+                    x: 22px;
+                    y: parent.height - 1px;
+                    width: parent.width - 44px;
+                    height: 1px;
+                    background: Theme.glass-rim-bottom;
+                }
+
+                HorizontalLayout {
+                    padding-left: Theme.space-md;
+                    padding-right: Theme.space-md;
+                    spacing: Theme.space-sm;
+
+                    // Wordmark
+                    HorizontalLayout {
+                        spacing: Theme.space-xs;
+                        OplosLogoMark {
+                            size: 24px;
+                            y: (parent.height - self.height) / 2;
+                        }
+                        Text {
+                            text: "Oplos";
+                            color: Theme.ink;
+                            font-size: Theme.text-lg;
+                            font-weight: 700;
+                            vertical-alignment: center;
+                        }
+                    }
+
+                    // Search field (liquid glass capsule)
+                    Rectangle {
+                        height: 36px;
+                        y: (parent.height - self.height) / 2;
+                        horizontal-stretch: 1;
+                        min-width: 110px;
+                        max-width: 290px;
+                        background: Theme.bg-input;
+                        border-radius: Theme.radius-pill;
+                        border-width: 1px;
+                        border-color: search-field.has-focus ? Theme.accent : Theme.rule;
+                        clip: true;
+
+                        HorizontalLayout {
+                            padding-left: 10px;
+                            padding-right: 8px;
+                            spacing: 8px;
+                            IconSearch { y: (parent.height - self.height) / 2; }
+                            Rectangle {
+                                horizontal-stretch: 1;
+                                min-width: 0px;
+                                clip: true;
+                                if search-field.text == "": Text {
+                                    x: 0px;
+                                    y: 0px;
+                                    width: parent.width;
+                                    height: parent.height;
+                                    text: "Cari lagu, artis (Ctrl+F)";
+                                    color: Theme.ink-muted;
+                                    font-size: Theme.text-sm;
+                                    vertical-alignment: center;
+                                    overflow: elide;
+                                }
+                                search-field := TextInput {
+                                    x: 0px;
+                                    y: 0px;
+                                    width: parent.width;
+                                    height: parent.height;
+                                    color: Theme.ink;
+                                    font-size: Theme.text-sm;
+                                    single-line: true;
+                                    vertical-alignment: center;
+                                    text <=> root.search-text;
+                                    edited => { root.search-changed(self.text); }
+                                }
+                            }
+                        }
+                    }
+
+                    // Link input + Tambah (liquid glass capsule)
+                    Rectangle {
+                        height: 36px;
+                        y: (parent.height - self.height) / 2;
+                        horizontal-stretch: 1;
+                        min-width: 150px;
+                        max-width: 340px;
+                        background: Theme.bg-input;
+                        border-radius: Theme.radius-pill;
+                        border-width: 1px;
+                        border-color: link-field.has-focus ? Theme.accent : Theme.rule;
+                        clip: true;
+
+                        HorizontalLayout {
+                            padding-left: 14px;
+                            padding-right: 4px;
+                            spacing: 6px;
+                            Rectangle {
+                                horizontal-stretch: 1;
+                                min-width: 0px;
+                                clip: true;
+                                if link-field.text == "": Text {
+                                    x: 0px;
+                                    y: 0px;
+                                    width: parent.width;
+                                    height: parent.height;
+                                    text: "Tempel tautan YouTube / SoundCloud...";
+                                    color: Theme.ink-muted;
+                                    font-size: Theme.text-sm;
+                                    vertical-alignment: center;
+                                    overflow: elide;
+                                }
+                                link-field := TextInput {
+                                    x: 0px;
+                                    y: 0px;
+                                    width: parent.width;
+                                    height: parent.height;
+                                    color: Theme.ink;
+                                    font-size: Theme.text-sm;
+                                    single-line: true;
+                                    vertical-alignment: center;
+                                    text <=> root.link-input-text;
+                                    accepted => {
+                                        if self.text != "" {
+                                            root.add-link(self.text);
+                                            root.link-input-text = "";
+                                            root-focus.focus();
+                                        }
+                                    }
+                                }
+                            }
+                            Rectangle {
+                                width: 68px;
+                                height: 28px;
+                                y: (parent.height - self.height) / 2;
+                                border-radius: Theme.radius-pill;
+                                background: addlink-ta.has-hover ? Theme.accent-hover : Theme.accent;
+                                addlink-ta := TouchArea {
+                                    mouse-cursor: pointer;
+                                    clicked => {
+                                        if root.link-input-text != "" {
+                                            root.add-link(root.link-input-text);
+                                            root.link-input-text = "";
+                                            root-focus.focus();
+                                        }
+                                    }
+                                }
+                                Text {
+                                    x: 0px;
+                                    y: 0px;
+                                    width: parent.width;
+                                    height: parent.height;
+                                    text: "Tambah";
+                                    color: Theme.accent-ink;
+                                    font-size: Theme.text-xs;
+                                    font-weight: 600;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                }
+                            }
+                        }
+                    }
+
+                    // Output Device Switcher (<= 2 clicks, liquid glass capsule)
+                    Rectangle {
+                        height: 36px;
+                        y: (parent.height - self.height) / 2;
+                        min-width: 140px;
+                        max-width: 240px;
+                        background: devbtn-ta.has-hover ? Theme.bg-hover : Theme.bg-elevated;
+                        border-radius: Theme.radius-pill;
+                        border-width: 1px;
+                        border-color: root.show-device-popup ? Theme.accent : Theme.rule-strong;
+                        clip: true;
+
+                        devbtn-ta := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.show-device-popup = !root.show-device-popup; }
+                        }
+
+                        HorizontalLayout {
+                            padding-left: 10px;
+                            padding-right: 10px;
+                            spacing: 8px;
+
+                            Rectangle {
+                                width: 8px;
+                                height: 8px;
+                                y: (parent.height - self.height) / 2;
+                                border-radius: 4px;
+                                background: root.is-device-switching ? Theme.accent : Theme.live;
+                            }
+
+                            if root.active-device-form-factor == "headphones": IconHeadphones {
+                                y: (parent.height - self.height) / 2;
+                                stroke-color: Theme.ink;
+                            }
+                            if root.active-device-form-factor == "hdmi": IconHdmi {
+                                y: (parent.height - self.height) / 2;
+                                stroke-color: Theme.ink;
+                            }
+                            if root.active-device-form-factor != "headphones" && root.active-device-form-factor != "hdmi": IconSpeaker {
+                                y: (parent.height - self.height) / 2;
+                                stroke-color: Theme.ink;
+                            }
+
+                            Text {
+                                text: root.is-device-switching ? "Beralih..." : root.active-device-name;
+                                color: Theme.ink;
+                                font-size: Theme.text-sm;
+                                font-weight: 500;
+                                vertical-alignment: center;
+                                horizontal-stretch: 1;
+                                min-width: 0px;
+                                overflow: elide;
+                            }
+
+                            IconChevronDown { y: (parent.height - self.height) / 2; }
+                        }
+                    }
+                }
+            }
+
+            // Optional Banners (Smart Paste / Stream Health)
+            if root.smart-paste-url != "": Rectangle {
+                height: 38px;
+                background: Theme.accent-soft;
+                border-radius: Theme.radius-md;
+                border-width: 1px;
+                border-color: Theme.accent;
+                clip: true;
+                HorizontalLayout {
+                    padding-left: Theme.space-md;
+                    padding-right: Theme.space-md;
+                    spacing: Theme.space-sm;
+                    Text {
+                        text: "Tautan terdeteksi di clipboard: " + root.smart-paste-url;
+                        color: Theme.ink;
+                        font-size: Theme.text-sm;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                        min-width: 0px;
+                        overflow: elide;
+                    }
+                    Rectangle {
+                        width: 84px; height: 26px; y: (parent.height - self.height) / 2;
+                        border-radius: Theme.radius-sm;
+                        background: Theme.accent;
+                        sp-yes := TouchArea { mouse-cursor: pointer; clicked => { root.accept-smart-paste(); } }
+                        Text {
+                            x: 0px; y: 0px; width: parent.width; height: parent.height;
+                            text: "Tambah"; color: Theme.accent-ink; font-size: Theme.text-xs; font-weight: 600; horizontal-alignment: center; vertical-alignment: center;
+                        }
+                    }
+                    Rectangle {
+                        width: 68px; height: 26px; y: (parent.height - self.height) / 2;
+                        border-radius: Theme.radius-sm;
+                        background: Theme.bg-elevated;
+                        border-width: 1px;
+                        border-color: Theme.rule;
+                        sp-no := TouchArea { mouse-cursor: pointer; clicked => { root.dismiss-smart-paste(); } }
+                        Text {
+                            x: 0px; y: 0px; width: parent.width; height: parent.height;
+                            text: "Tutup"; color: Theme.ink-secondary; font-size: Theme.text-xs; horizontal-alignment: center; vertical-alignment: center;
+                        }
+                    }
+                }
+            }
+
+            if root.stream-banner-text != "": Rectangle {
+                height: 38px;
+                background: Theme.danger-soft;
+                border-radius: Theme.radius-md;
+                border-width: 1px;
+                border-color: Theme.danger;
+                clip: true;
+                HorizontalLayout {
+                    padding-left: Theme.space-md;
+                    padding-right: Theme.space-md;
+                    spacing: Theme.space-sm;
+                    IconWarning { y: (parent.height - self.height) / 2; }
+                    Text {
+                        text: root.stream-banner-text;
+                        color: Theme.ink;
+                        font-size: Theme.text-sm;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                        min-width: 0px;
+                        overflow: elide;
+                    }
+                    Rectangle {
+                        width: 116px; height: 26px; y: (parent.height - self.height) / 2;
+                        border-radius: Theme.radius-sm;
+                        background: Theme.bg-surface;
+                        border-width: 1px;
+                        border-color: Theme.danger;
+                        sb-ta := TouchArea { mouse-cursor: pointer; clicked => { root.update-ytdlp(); } }
+                        Text {
+                            x: 0px; y: 0px; width: parent.width; height: parent.height;
+                            text: "Perbarui yt-dlp"; color: Theme.ink; font-size: Theme.text-xs; horizontal-alignment: center; vertical-alignment: center;
+                        }
+                    }
+                }
+            }
+
+            // 2. THREE-COLUMN GLASS BODY
+            HorizontalLayout {
+                vertical-stretch: 1;
+                spacing: 10px;
+
+                // LEFT LIQUID GLASS RAIL (collapses under 820px width)
+                if root.width >= 820px: Rectangle {
+                    width: 218px;
+                    background: Theme.bg-rail;
+                    border-radius: Theme.radius-xl;
+                    border-width: 1px;
+                    border-color: Theme.rule-strong;
+                    drop-shadow-blur: 20px;
+                    drop-shadow-offset-y: 6px;
+                    drop-shadow-color: Theme.glass-shadow;
+                    clip: true;
+
+                    Rectangle {
+                        x: 0px;
+                        y: 0px;
+                        width: parent.width;
+                        height: parent.height;
+                        background: @linear-gradient(145deg, Theme.glass-sheen-top 0%, Theme.glass-sheen-mid 40%, transparent 72%);
+                    }
+
+                    Rectangle {
+                        x: 18px;
+                        y: 0px;
+                        width: parent.width - 36px;
+                        height: 1px;
+                        background: Theme.glass-highlight;
+                    }
+
+                    Rectangle {
+                        x: 18px;
+                        y: parent.height - 1px;
+                        width: parent.width - 36px;
+                        height: 1px;
+                        background: Theme.glass-rim-bottom;
+                    }
+
+                    VerticalLayout {
+                        padding: Theme.space-sm;
+                        spacing: Theme.space-md;
+
+                        // Perpustakaan
+                        VerticalLayout {
+                            spacing: 2px;
+                            Text {
+                                text: "Perpustakaan";
+                                color: Theme.ink-muted;
+                                font-size: Theme.text-sm;
+                                font-weight: 600;
+                                height: 24px;
+                                vertical-alignment: center;
+                                overflow: elide;
+                            }
+                            for item in [
+                                { idx: 0, label: "Semua lagu", count: root.count-all },
+                                { idx: 1, label: "Lokal", count: root.count-local },
+                                { idx: 2, label: "Stream", count: root.count-stream },
+                            ]: Rectangle {
+                                height: 34px;
+                                border-radius: Theme.radius-pill;
+                                border-width: (root.selected-playlist-id < 0 && root.selected-folder-path == "" && root.active-filter == item.idx) ? 1px : 0px;
+                                border-color: Theme.rule-strong;
+                                background: (root.selected-playlist-id < 0 && root.selected-folder-path == "" && root.active-filter == item.idx)
+                                    ? Theme.bg-elevated
+                                    : (lib-ta.has-hover ? Theme.bg-hover : transparent);
+                                clip: true;
+
+                                lib-ta := TouchArea {
+                                    mouse-cursor: pointer;
+                                    clicked => { root.filter-selected(item.idx); }
+                                }
+
+                                HorizontalLayout {
+                                    padding-left: 10px;
+                                    padding-right: 10px;
+                                    spacing: 8px;
+                                    Rectangle {
+                                        width: 6px;
+                                        height: 6px;
+                                        y: (parent.height - self.height) / 2;
+                                        border-radius: 3px;
+                                        background: (root.selected-playlist-id < 0 && root.selected-folder-path == "" && root.active-filter == item.idx)
+                                            ? Theme.accent
+                                            : transparent;
+                                    }
+                                    Text {
+                                        text: item.label;
+                                        color: (root.selected-playlist-id < 0 && root.selected-folder-path == "" && root.active-filter == item.idx) ? Theme.ink : Theme.ink-secondary;
+                                        font-size: Theme.text-sm;
+                                        font-weight: (root.selected-playlist-id < 0 && root.selected-folder-path == "" && root.active-filter == item.idx) ? 600 : 400;
+                                        vertical-alignment: center;
+                                        horizontal-stretch: 1;
+                                        min-width: 0px;
+                                        overflow: elide;
+                                    }
+                                    Text {
+                                        text: item.count;
+                                        color: Theme.ink-muted;
+                                        font-size: Theme.text-xs;
+                                        vertical-alignment: center;
+                                    }
+                                }
+                            }
+                        }
+
+                        // Folder & Subfolder (otomatis tampil saat folder punya subfolder)
+                        if root.folder-filters.length > 0: VerticalLayout {
+                            spacing: 4px;
+                            Text {
+                                text: "Folder";
+                                color: Theme.ink-muted;
+                                font-size: Theme.text-sm;
+                                font-weight: 600;
+                                height: 22px;
+                                vertical-alignment: center;
+                                overflow: elide;
+                            }
+                            fld-scroll := ScrollView {
+                                height: min(170px, root.folder-filters.length * 32px);
+                                VerticalLayout {
+                                    width: fld-scroll.visible-width;
+                                    spacing: 2px;
+                                    for fld in root.folder-filters: Rectangle {
+                                        height: 30px;
+                                        border-radius: Theme.radius-md;
+                                        border-width: (root.selected-playlist-id < 0 && root.selected-folder-path == fld.path) ? 1px : 0px;
+                                        border-color: Theme.rule;
+                                        background: (root.selected-playlist-id < 0 && root.selected-folder-path == fld.path)
+                                            ? Theme.bg-elevated
+                                            : (fld-item-ta.has-hover ? Theme.bg-hover : transparent);
+                                        clip: true;
+
+                                        fld-item-ta := TouchArea {
+                                            mouse-cursor: pointer;
+                                            clicked => { root.folder-selected(fld.path); }
+                                        }
+
+                                        HorizontalLayout {
+                                            padding-left: fld.is-subfolder ? 20px : 10px;
+                                            padding-right: 10px;
+                                            spacing: 6px;
+                                            Rectangle {
+                                                width: 6px;
+                                                height: 6px;
+                                                y: (parent.height - self.height) / 2;
+                                                border-radius: 3px;
+                                                background: (root.selected-playlist-id < 0 && root.selected-folder-path == fld.path)
+                                                    ? Theme.accent
+                                                    : transparent;
+                                            }
+                                            IconFolder {
+                                                y: (parent.height - self.height) / 2;
+                                                icon-size: 13px;
+                                                stroke-color: (root.selected-playlist-id < 0 && root.selected-folder-path == fld.path)
+                                                    ? Theme.accent
+                                                    : Theme.ink-muted;
+                                            }
+                                            Text {
+                                                text: fld.label;
+                                                color: (root.selected-playlist-id < 0 && root.selected-folder-path == fld.path)
+                                                    ? Theme.ink
+                                                    : Theme.ink-secondary;
+                                                font-size: Theme.text-sm;
+                                                font-weight: (root.selected-playlist-id < 0 && root.selected-folder-path == fld.path) ? 600 : 400;
+                                                vertical-alignment: center;
+                                                horizontal-stretch: 1;
+                                                min-width: 0px;
+                                                overflow: elide;
+                                            }
+                                            Text {
+                                                text: fld.count;
+                                                color: Theme.ink-muted;
+                                                font-size: Theme.text-xs;
+                                                vertical-alignment: center;
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // Playlists
+                        VerticalLayout {
+                            vertical-stretch: 1;
+                            spacing: 6px;
+                            HorizontalLayout {
+                                height: 26px;
+                                spacing: 4px;
+                                Text {
+                                    text: "Playlist";
+                                    color: Theme.ink-muted;
+                                    font-size: Theme.text-sm;
+                                    font-weight: 600;
+                                    vertical-alignment: center;
+                                    horizontal-stretch: 1;
+                                    min-width: 0px;
+                                    overflow: elide;
+                                }
+                                Rectangle {
+                                    width: 48px; height: 22px;
+                                    y: (parent.height - self.height) / 2;
+                                    border-radius: Theme.radius-sm;
+                                    background: imp-ta.has-hover ? Theme.bg-hover : transparent;
+                                    imp-ta := TouchArea { mouse-cursor: pointer; clicked => { root.import-m3u(); } }
+                                    Text {
+                                        x: 0px; y: 0px; width: parent.width; height: parent.height;
+                                        text: "Impor"; color: Theme.ink-muted; font-size: Theme.text-xs; horizontal-alignment: center; vertical-alignment: center;
+                                    }
+                                }
+                                Rectangle {
+                                    width: 48px; height: 22px;
+                                    y: (parent.height - self.height) / 2;
+                                    border-radius: Theme.radius-sm;
+                                    background: np-ta.has-hover ? Theme.bg-hover : transparent;
+                                    np-ta := TouchArea { mouse-cursor: pointer; clicked => { root.show-new-playlist-bar = !root.show-new-playlist-bar; } }
+                                    Text {
+                                        x: 0px; y: 0px; width: parent.width; height: parent.height;
+                                        text: "+ Baru"; color: Theme.accent; font-size: Theme.text-xs; font-weight: 600; horizontal-alignment: center; vertical-alignment: center;
+                                    }
+                                }
+                            }
+
+                            if root.show-new-playlist-bar: HorizontalLayout {
+                                spacing: 4px;
+                                height: 30px;
+                                new-playlist-field := LineEdit {
+                                    horizontal-stretch: 1;
+                                    min-width: 0px;
+                                    placeholder-text: "Nama playlist...";
+                                    text <=> root.new-playlist-name;
+                                    accepted(txt) => {
+                                        if txt != "" {
+                                            root.create-playlist(txt);
+                                            root.new-playlist-name = "";
+                                            root.show-new-playlist-bar = false;
+                                            root-focus.focus();
+                                        }
+                                    }
+                                }
+                                Rectangle {
+                                    width: 34px;
+                                    border-radius: Theme.radius-sm;
+                                    background: Theme.accent;
+                                    okp-ta := TouchArea {
+                                        mouse-cursor: pointer;
+                                        clicked => {
+                                            if root.new-playlist-name != "" {
+                                                root.create-playlist(root.new-playlist-name);
+                                                root.new-playlist-name = "";
+                                                root.show-new-playlist-bar = false;
+                                                root-focus.focus();
+                                            }
+                                        }
+                                    }
+                                    Text {
+                                        x: 0px; y: 0px; width: parent.width; height: parent.height;
+                                        text: "OK"; color: Theme.accent-ink; font-size: Theme.text-xs; font-weight: 600; horizontal-alignment: center; vertical-alignment: center;
+                                    }
+                                }
+                            }
+
+                            pl-scroll := ScrollView {
+                                vertical-stretch: 1;
+                                VerticalLayout {
+                                    width: pl-scroll.visible-width;
+                                    spacing: 2px;
+                                    for pl in root.playlists: Rectangle {
+                                        height: 32px;
+                                        border-radius: Theme.radius-pill;
+                                        border-width: root.selected-playlist-id == pl.id ? 1px : 0px;
+                                        border-color: Theme.rule-strong;
+                                        background: root.selected-playlist-id == pl.id
+                                            ? Theme.bg-elevated
+                                            : (pl-ta.has-hover ? Theme.bg-hover : transparent);
+                                        clip: true;
+
+                                        pl-ta := TouchArea {
+                                            mouse-cursor: pointer;
+                                            clicked => { root.playlist-selected(pl.id); }
+                                        }
+
+                                        HorizontalLayout {
+                                            padding-left: 10px;
+                                            padding-right: 8px;
+                                            spacing: 6px;
+                                            Text {
+                                                text: pl.name;
+                                                color: root.selected-playlist-id == pl.id ? Theme.ink : Theme.ink-secondary;
+                                                font-size: Theme.text-sm;
+                                                font-weight: root.selected-playlist-id == pl.id ? 600 : 400;
+                                                vertical-alignment: center;
+                                                horizontal-stretch: 1;
+                                                min-width: 0px;
+                                                overflow: elide;
+                                            }
+                                            Text {
+                                                text: pl.count;
+                                                color: Theme.ink-muted;
+                                                font-size: Theme.text-xs;
+                                                vertical-alignment: center;
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // Rail bottom actions
+                        Rectangle { height: 1px; background: Theme.rule; }
+                        HorizontalLayout {
+                            spacing: 6px;
+                            Rectangle {
+                                height: 32px;
+                                horizontal-stretch: 1;
+                                min-width: 0px;
+                                border-radius: Theme.radius-pill;
+                                background: fld-ta.has-hover ? Theme.bg-hover : Theme.bg-elevated;
+                                border-width: 1px;
+                                border-color: Theme.rule;
+                                clip: true;
+                                fld-ta := TouchArea { mouse-cursor: pointer; clicked => { root.add-folder(); } }
+                                HorizontalLayout {
+                                    alignment: center;
+                                    padding-left: 6px; padding-right: 6px; spacing: 6px;
+                                    IconFolder { y: (parent.height - self.height) / 2; }
+                                    Text { text: "Folder"; color: Theme.ink-secondary; font-size: Theme.text-xs; vertical-alignment: center; overflow: elide; }
+                                }
+                            }
+                            Rectangle {
+                                height: 32px;
+                                horizontal-stretch: 1;
+                                min-width: 0px;
+                                border-radius: Theme.radius-pill;
+                                background: set-ta.has-hover ? Theme.bg-hover : Theme.bg-elevated;
+                                border-width: 1px;
+                                border-color: Theme.rule;
+                                clip: true;
+                                set-ta := TouchArea { mouse-cursor: pointer; clicked => { root.show-settings-overlay = true; } }
+                                HorizontalLayout {
+                                    alignment: center;
+                                    padding-left: 6px; padding-right: 6px; spacing: 6px;
+                                    IconSettings { y: (parent.height - self.height) / 2; }
+                                    Text { text: "Atur"; color: Theme.ink-secondary; font-size: Theme.text-xs; vertical-alignment: center; overflow: elide; }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // CENTER LIQUID GLASS TRACK LEDGER
+                Rectangle {
+                    horizontal-stretch: 1;
+                    min-width: 0px;
+                    background: Theme.bg-surface;
+                    border-radius: Theme.radius-xl;
+                    border-width: 1px;
+                    border-color: Theme.rule-strong;
+                    drop-shadow-blur: 20px;
+                    drop-shadow-offset-y: 6px;
+                    drop-shadow-color: Theme.glass-shadow;
+                    clip: true;
+
+                    Rectangle {
+                        x: 0px;
+                        y: 0px;
+                        width: parent.width;
+                        height: parent.height;
+                        background: @linear-gradient(135deg, Theme.glass-sheen-top 0%, Theme.glass-sheen-mid 32%, transparent 66%);
+                    }
+
+                    Rectangle {
+                        x: 20px;
+                        y: 0px;
+                        width: parent.width - 40px;
+                        height: 1px;
+                        background: Theme.glass-highlight;
+                    }
+
+                    Rectangle {
+                        x: 20px;
+                        y: parent.height - 1px;
+                        width: parent.width - 40px;
+                        height: 1px;
+                        background: Theme.glass-rim-bottom;
+                    }
+
+                    VerticalLayout {
+                        padding: Theme.space-md;
+                        spacing: Theme.space-sm;
+
+                        // Header row
+                        HorizontalLayout {
+                            spacing: Theme.space-sm;
+                            Text {
+                                text: root.view-title;
+                                color: Theme.ink;
+                                font-size: Theme.text-xl;
+                                font-weight: 600;
+                                vertical-alignment: center;
+                                horizontal-stretch: 1;
+                                min-width: 0px;
+                                overflow: elide;
+                            }
+
+                            if root.selected-playlist-id >= 0: HorizontalLayout {
+                                spacing: 6px;
+                                Rectangle {
+                                    width: 64px; height: 28px; y: (parent.height - self.height) / 2;
+                                    border-radius: Theme.radius-sm;
+                                    background: expm-ta.has-hover ? Theme.bg-hover : Theme.bg-elevated;
+                                    border-width: 1px;
+                                    border-color: Theme.rule;
+                                    expm-ta := TouchArea { mouse-cursor: pointer; clicked => { root.export-m3u(root.selected-playlist-id); } }
+                                    Text {
+                                        x: 0px; y: 0px; width: parent.width; height: parent.height;
+                                        text: "Ekspor"; color: Theme.ink-secondary; font-size: Theme.text-xs; horizontal-alignment: center; vertical-alignment: center;
+                                    }
+                                }
+                                Rectangle {
+                                    width: 60px; height: 28px; y: (parent.height - self.height) / 2;
+                                    border-radius: Theme.radius-sm;
+                                    background: delp-ta.has-hover ? Theme.danger-soft : Theme.bg-elevated;
+                                    border-width: 1px;
+                                    border-color: Theme.rule;
+                                    delp-ta := TouchArea { mouse-cursor: pointer; clicked => { root.delete-playlist(root.selected-playlist-id); } }
+                                    Text {
+                                        x: 0px; y: 0px; width: parent.width; height: parent.height;
+                                        text: "Hapus"; color: Theme.danger; font-size: Theme.text-xs; horizontal-alignment: center; vertical-alignment: center;
+                                    }
+                                }
+                            }
+
+                            // Filter tabs (segmented liquid glass capsule)
+                            Rectangle {
+                                height: 34px;
+                                y: (parent.height - self.height) / 2;
+                                background: Theme.bg-capsule;
+                                border-radius: Theme.radius-pill;
+                                border-width: 1px;
+                                border-color: Theme.rule;
+                                clip: true;
+
+                                HorizontalLayout {
+                                    padding: 3px;
+                                    spacing: 3px;
+                                    for f in [
+                                        { idx: 0, label: "Semua" },
+                                        { idx: 1, label: "Lokal" },
+                                        { idx: 2, label: "Stream" },
+                                    ]: Rectangle {
+                                        width: 58px;
+                                        height: 26px;
+                                        border-radius: Theme.radius-pill;
+                                        border-width: (root.selected-folder-path == "" && root.active-filter == f.idx) ? 1px : 0px;
+                                        border-color: Theme.accent;
+                                        background: (root.selected-folder-path == "" && root.active-filter == f.idx) ? Theme.accent : (ft-ta.has-hover ? Theme.bg-hover : transparent);
+                                        ft-ta := TouchArea {
+                                            mouse-cursor: pointer;
+                                            clicked => { root.filter-selected(f.idx); }
+                                        }
+                                        Text {
+                                            x: 0px;
+                                            y: 0px;
+                                            width: parent.width;
+                                            height: parent.height;
+                                            text: f.label;
+                                            color: (root.selected-folder-path == "" && root.active-filter == f.idx) ? Theme.accent-ink : Theme.ink-secondary;
+                                            font-size: Theme.text-xs;
+                                            font-weight: (root.selected-folder-path == "" && root.active-filter == f.idx) ? 600 : 400;
+                                            horizontal-alignment: center;
+                                            vertical-alignment: center;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // Table header
+                        Rectangle {
+                            height: 30px;
+                            clip: true;
+                            Rectangle { y: parent.height - 1px; height: 1px; width: parent.width; background: Theme.rule; }
+                            HorizontalLayout {
+                                padding-left: 10px;
+                                padding-right: 10px;
+                                spacing: 10px;
+                                Text { text: "#"; width: 28px; color: Theme.ink-muted; font-size: Theme.text-xs; vertical-alignment: center; }
+                                Text { text: "Judul & Artis"; horizontal-stretch: 2; min-width: 0px; color: Theme.ink-muted; font-size: Theme.text-xs; vertical-alignment: center; overflow: elide; }
+                                if root.width >= 980px: Text { text: "Album"; horizontal-stretch: 1; min-width: 0px; color: Theme.ink-muted; font-size: Theme.text-xs; vertical-alignment: center; overflow: elide; }
+                                Text { text: "Sumber"; width: 52px; color: Theme.ink-muted; font-size: Theme.text-xs; vertical-alignment: center; }
+                                Text { text: "Durasi"; width: 48px; color: Theme.ink-muted; font-size: Theme.text-xs; horizontal-alignment: right; vertical-alignment: center; }
+                                Text { text: "Aksi"; width: 86px; color: Theme.ink-muted; font-size: Theme.text-xs; horizontal-alignment: right; vertical-alignment: center; }
+                            }
+                        }
+
+                        // Empty state
+                        if root.tracks.length == 0: Rectangle {
+                            vertical-stretch: 1;
+                            background: Theme.bg-input;
+                            border-radius: Theme.radius-lg;
+                            border-width: 1px;
+                            border-color: Theme.rule;
+                            clip: true;
+
+                            VerticalLayout {
+                                padding: Theme.space-lg;
+                                alignment: center;
+                                spacing: Theme.space-sm;
+                                Text {
+                                    text: root.is-scanning ? "Memindai folder musik..." : "Daftar lagu masih kosong";
+                                    color: Theme.ink;
+                                    font-size: Theme.text-md;
+                                    font-weight: 600;
+                                    horizontal-alignment: center;
+                                    wrap: word-wrap;
+                                }
+                                Text {
+                                    text: "Tambahkan folder musik lokal atau tempel tautan YouTube/SoundCloud di bar atas.";
+                                    color: Theme.ink-muted;
+                                    font-size: Theme.text-sm;
+                                    horizontal-alignment: center;
+                                    wrap: word-wrap;
+                                }
+                                HorizontalLayout {
+                                    alignment: center;
+                                    Rectangle {
+                                        width: 156px; height: 34px;
+                                        border-radius: Theme.radius-md;
+                                        background: empty-ta.has-hover ? Theme.accent-hover : Theme.accent;
+                                        empty-ta := TouchArea { mouse-cursor: pointer; clicked => { root.add-folder(); } }
+                                        Text {
+                                            x: 0px; y: 0px; width: parent.width; height: parent.height;
+                                            text: "Pilih Folder Musik"; color: Theme.accent-ink; font-size: Theme.text-sm; font-weight: 600; horizontal-alignment: center; vertical-alignment: center;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // Virtual ListView
+                        if root.tracks.length > 0: ListView {
+                            vertical-stretch: 1;
+                            for row in root.tracks: Rectangle {
+                                height: 46px;
+                                border-radius: Theme.radius-sm;
+                                background: row.is-playing ? Theme.accent-soft
+                                    : (row-ta.has-hover ? Theme.bg-hover
+                                    : (mod(row.index, 2) == 0 ? Theme.bg-row-alt : transparent));
+                                opacity: row.is-unavailable ? 0.65 : 1.0;
+                                clip: true;
+
+                                Rectangle { y: parent.height - 1px; height: 1px; width: parent.width; background: Theme.rule; opacity: 0.35; }
+
+                                row-ta := TouchArea {
+                                    mouse-cursor: pointer;
+                                    clicked => { root.play-track-at(row.index - 1); }
+                                    pointer-event(ev) => {
+                                        if ev.button == PointerEventButton.right && ev.kind == PointerEventKind.up {
+                                            root.ctx-menu-x = self.absolute-position.x + self.mouse-x;
+                                            root.ctx-menu-y = self.absolute-position.y + self.mouse-y;
+                                            root.ctx-track-id = row.id;
+                                            root.ctx-row-index = row.index - 1;
+                                            root.ctx-track-title = row.title;
+                                            root.ctx-track-artist = row.artist;
+                                            root.ctx-track-is-stream = row.is-stream;
+                                            root.ctx-track-is-unavailable = row.is-unavailable;
+                                            root.show-track-ctx-menu = true;
+                                        }
+                                    }
+                                }
+
+                                HorizontalLayout {
+                                    padding-left: 10px;
+                                    padding-right: 10px;
+                                    spacing: 10px;
+
+                                    Text {
+                                        text: row.is-playing ? (root.is-buffering ? "…" : "▶") : row.index;
+                                        width: 28px;
+                                        color: row.is-playing ? Theme.accent : Theme.ink-muted;
+                                        font-size: Theme.text-sm;
+                                        font-weight: row.is-playing ? 700 : 400;
+                                        vertical-alignment: center;
+                                        overflow: elide;
+                                    }
+
+                                    VerticalLayout {
+                                        horizontal-stretch: 2;
+                                        min-width: 0px;
+                                        alignment: center;
+                                        HorizontalLayout {
+                                            spacing: 6px;
+                                            if row.is-unavailable: IconWarning { y: (parent.height - self.height) / 2; }
+                                            Text {
+                                                text: row.title;
+                                                color: row.is-playing ? Theme.accent : Theme.ink;
+                                                font-size: Theme.text-base;
+                                                font-weight: row.is-playing ? 600 : 500;
+                                                overflow: elide;
+                                                horizontal-stretch: 1;
+                                                min-width: 0px;
+                                            }
+                                        }
+                                        Text {
+                                            text: row.is-unavailable ? row.unavailable-reason : row.artist;
+                                            color: row.is-unavailable ? Theme.danger : Theme.ink-muted;
+                                            font-size: Theme.text-xs;
+                                            overflow: elide;
+                                        }
+                                    }
+
+                                    if root.width >= 980px: Text {
+                                        text: row.album;
+                                        horizontal-stretch: 1;
+                                        min-width: 0px;
+                                        color: Theme.ink-secondary;
+                                        font-size: Theme.text-sm;
+                                        vertical-alignment: center;
+                                        overflow: elide;
+                                    }
+
+                                    Box := Rectangle {
+                                        width: 52px;
+                                        SourceChip {
+                                            label: row.chip;
+                                            is-stream: row.is-stream;
+                                            x: (parent.width - self.width) / 2;
+                                            y: (parent.height - self.height) / 2;
+                                        }
+                                    }
+
+                                    Text {
+                                        text: row.duration-text;
+                                        width: 48px;
+                                        color: Theme.ink-secondary;
+                                        font-size: Theme.text-sm;
+                                        horizontal-alignment: right;
+                                        vertical-alignment: center;
+                                    }
+
+                                    // Quick row actions
+                                    HorizontalLayout {
+                                        width: 86px;
+                                        spacing: 4px;
+                                        alignment: end;
+                                        if row.is-unavailable: Rectangle {
+                                            width: 44px; height: 24px; y: (parent.height - self.height) / 2;
+                                            border-radius: Theme.radius-sm;
+                                            background: Theme.bg-elevated;
+                                            border-width: 1px;
+                                            border-color: Theme.rule-strong;
+                                            rc-ta := TouchArea { mouse-cursor: pointer; clicked => { root.recheck-track(row.id); } }
+                                            Text {
+                                                x: 0px; y: 0px; width: parent.width; height: parent.height;
+                                                text: "Cek"; color: Theme.ink; font-size: Theme.text-xs; horizontal-alignment: center; vertical-alignment: center;
+                                            }
+                                        }
+                                        if !row.is-unavailable: Rectangle {
+                                            width: 26px; height: 24px; y: (parent.height - self.height) / 2;
+                                            border-radius: Theme.radius-sm;
+                                            background: qn-ta.has-hover ? Theme.bg-elevated : transparent;
+                                            qn-ta := TouchArea { mouse-cursor: pointer; clicked => { root.play-next-track(row.id); } }
+                                            Text {
+                                                x: 0px; y: 0px; width: parent.width; height: parent.height;
+                                                text: "↷"; color: Theme.ink-secondary; font-size: Theme.text-sm; horizontal-alignment: center; vertical-alignment: center;
+                                            }
+                                        }
+                                        if !row.is-unavailable: Rectangle {
+                                            width: 26px; height: 24px; y: (parent.height - self.height) / 2;
+                                            border-radius: Theme.radius-sm;
+                                            background: qa-ta.has-hover ? Theme.bg-elevated : transparent;
+                                            qa-ta := TouchArea { mouse-cursor: pointer; clicked => { root.add-to-queue(row.id); } }
+                                            Text {
+                                                x: 0px; y: 0px; width: parent.width; height: parent.height;
+                                                text: "+Q"; color: Theme.ink-secondary; font-size: Theme.text-xs; horizontal-alignment: center; vertical-alignment: center;
+                                            }
+                                        }
+                                        if !row.is-unavailable && root.playlists.length > 0: Rectangle {
+                                            width: 26px; height: 24px; y: (parent.height - self.height) / 2;
+                                            border-radius: Theme.radius-sm;
+                                            background: qp-ta.has-hover ? Theme.bg-elevated : transparent;
+                                            qp-ta := TouchArea { mouse-cursor: pointer; clicked => { root.add-to-active-playlist(row.id); } }
+                                            Text {
+                                                x: 0px; y: 0px; width: parent.width; height: parent.height;
+                                                text: "+P"; color: Theme.accent; font-size: Theme.text-xs; horizontal-alignment: center; vertical-alignment: center;
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // RIGHT LIQUID GLASS PANEL: LIBRETTO / ANTREAN / INFO TEKNIS
+                if root.right-panel-visible && root.width >= 760px: Rectangle {
+                    width: 316px;
+                    background: Theme.bg-rail;
+                    border-radius: Theme.radius-xl;
+                    border-width: 1px;
+                    border-color: Theme.rule-strong;
+                    drop-shadow-blur: 20px;
+                    drop-shadow-offset-y: 6px;
+                    drop-shadow-color: Theme.glass-shadow;
+                    clip: true;
+
+                    Rectangle {
+                        x: 0px;
+                        y: 0px;
+                        width: parent.width;
+                        height: parent.height;
+                        background: @linear-gradient(145deg, Theme.glass-sheen-top 0%, Theme.glass-sheen-mid 40%, transparent 72%);
+                    }
+
+                    Rectangle {
+                        x: 18px;
+                        y: 0px;
+                        width: parent.width - 36px;
+                        height: 1px;
+                        background: Theme.glass-highlight;
+                    }
+
+                    Rectangle {
+                        x: 18px;
+                        y: parent.height - 1px;
+                        width: parent.width - 36px;
+                        height: 1px;
+                        background: Theme.glass-rim-bottom;
+                    }
+
+                    VerticalLayout {
+                        padding: Theme.space-md;
+                        spacing: Theme.space-sm;
+
+                        // Panel tabs (segmented liquid glass capsule)
+                        Rectangle {
+                            height: 36px;
+                            background: Theme.bg-capsule;
+                            border-radius: Theme.radius-pill;
+                            border-width: 1px;
+                            border-color: Theme.rule;
+                            clip: true;
+
+                            HorizontalLayout {
+                                padding: 3px;
+                                spacing: 3px;
+                                for rt in [
+                                    { idx: 0, label: "Libretto" },
+                                    { idx: 1, label: "Antrean (" + root.queue-items.length + ")" },
+                                    { idx: 2, label: "Info" },
+                                ]: Rectangle {
+                                    height: 28px;
+                                    horizontal-stretch: 1;
+                                    min-width: 0px;
+                                    border-radius: Theme.radius-pill;
+                                    border-width: root.right-tab == rt.idx ? 1px : 0px;
+                                    border-color: Theme.rule-strong;
+                                    background: root.right-tab == rt.idx ? Theme.bg-elevated : (rtt-ta.has-hover ? Theme.bg-hover : transparent);
+                                    clip: true;
+                                    rtt-ta := TouchArea {
+                                        mouse-cursor: pointer;
+                                        clicked => { root.right-tab = rt.idx; }
+                                    }
+                                    Text {
+                                        x: 4px;
+                                        y: 0px;
+                                        width: parent.width - 8px;
+                                        height: parent.height;
+                                        text: rt.label;
+                                        color: root.right-tab == rt.idx ? Theme.accent : Theme.ink-secondary;
+                                        font-size: Theme.text-xs;
+                                        font-weight: root.right-tab == rt.idx ? 600 : 400;
+                                        horizontal-alignment: center;
+                                        vertical-alignment: center;
+                                        overflow: elide;
+                                    }
+                                }
+                            }
+                        }
+
+                        // Now playing header card
+                        Rectangle {
+                            height: 76px;
+                            background: Theme.bg-input;
+                            border-radius: Theme.radius-md;
+                            border-width: 1px;
+                            border-color: Theme.rule;
+                            clip: true;
+
+                            HorizontalLayout {
+                                padding: 10px;
+                                spacing: 10px;
+                                Rectangle {
+                                    width: 56px;
+                                    height: 56px;
+                                    border-radius: Theme.radius-sm;
+                                    background: Theme.bg-elevated;
+                                    border-width: 1px;
+                                    border-color: Theme.rule;
+                                    clip: true;
+                                    if root.has-cover: Image {
+                                        x: 0px;
+                                        y: 0px;
+                                        source: root.current-cover;
+                                        width: 56px;
+                                        height: 56px;
+                                        image-fit: cover;
+                                    }
+                                    if !root.has-cover: OplosLogoMark {
+                                        size: 28px;
+                                        x: (parent.width - self.width) / 2;
+                                        y: (parent.height - self.height) / 2;
+                                    }
+                                }
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    min-width: 0px;
+                                    alignment: center;
+                                    Text {
+                                        text: root.current-title;
+                                        color: Theme.ink;
+                                        font-size: Theme.text-base;
+                                        font-weight: 600;
+                                        overflow: elide;
+                                    }
+                                    Text {
+                                        text: root.current-artist;
+                                        color: Theme.ink-muted;
+                                        font-size: Theme.text-xs;
+                                        overflow: elide;
+                                    }
+                                }
+                            }
+                        }
+
+                        // TAB 0: LIBRETTO (LYRICS)
+                        if root.right-tab == 0: VerticalLayout {
+                            vertical-stretch: 1;
+                            spacing: Theme.space-xs;
+
+                            if root.lyrics-lines.length == 0: Rectangle {
+                                vertical-stretch: 1;
+                                clip: true;
+                                VerticalLayout {
+                                    padding: Theme.space-md;
+                                    alignment: center;
+                                    spacing: Theme.space-sm;
+                                    Text {
+                                        text: root.lyrics-status;
+                                        color: Theme.ink-muted;
+                                        font-size: Theme.text-sm;
+                                        horizontal-alignment: center;
+                                        wrap: word-wrap;
+                                    }
+                                    HorizontalLayout {
+                                        alignment: center;
+                                        Rectangle {
+                                            width: 112px; height: 28px;
+                                            border-radius: Theme.radius-sm;
+                                            background: fl-ta.has-hover ? Theme.bg-hover : Theme.bg-elevated;
+                                            border-width: 1px;
+                                            border-color: Theme.rule;
+                                            fl-ta := TouchArea { mouse-cursor: pointer; clicked => { root.fetch-lyrics-manual(); } }
+                                            Text {
+                                                x: 0px; y: 0px; width: parent.width; height: parent.height;
+                                                text: "Cari Lirik"; color: Theme.ink; font-size: Theme.text-xs; horizontal-alignment: center; vertical-alignment: center;
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            if root.lyrics-lines.length > 0: ListView {
+                                vertical-stretch: 1;
+                                for line in root.lyrics-lines: Rectangle {
+                                    min-height: line.text == "" ? 16px : 34px;
+                                    border-radius: Theme.radius-sm;
+                                    border-width: line.is-active ? 1px : 0px;
+                                    border-color: line.is-active ? Theme.rule : transparent;
+                                    background: line.is-active ? Theme.accent-soft : (lt-ta.has-hover ? Theme.bg-hover : transparent);
+                                    clip: true;
+
+                                    lt-ta := TouchArea {
+                                        mouse-cursor: line.is-synced ? pointer : default;
+                                        clicked => {
+                                            if line.is-synced {
+                                                root.seek-lyric-ms(line.t-ms);
+                                            }
+                                        }
+                                    }
+
+                                    VerticalLayout {
+                                        padding-left: 10px;
+                                        padding-right: 10px;
+                                        padding-top: 6px;
+                                        padding-bottom: 6px;
+                                        Text {
+                                            text: line.text;
+                                            color: line.is-active ? Theme.accent : Theme.ink-secondary;
+                                            font-size: line.is-active ? Theme.text-md : Theme.text-sm;
+                                            font-weight: line.is-active ? 600 : 400;
+                                            wrap: word-wrap;
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Lyrics status + offset controls
+                            HorizontalLayout {
+                                height: 28px;
+                                spacing: 4px;
+                                Text {
+                                    text: root.lyrics-status;
+                                    color: Theme.ink-muted;
+                                    font-size: Theme.text-xs;
+                                    vertical-alignment: center;
+                                    horizontal-stretch: 1;
+                                    min-width: 0px;
+                                    overflow: elide;
+                                }
+                                Rectangle {
+                                    width: 26px; height: 24px; y: (parent.height - self.height) / 2;
+                                    border-radius: Theme.radius-sm;
+                                    background: om-ta.has-hover ? Theme.bg-hover : Theme.bg-elevated;
+                                    border-width: 1px;
+                                    border-color: Theme.rule;
+                                    om-ta := TouchArea { mouse-cursor: pointer; clicked => { root.adjust-lyrics-offset(-200); } }
+                                    Text {
+                                        x: 0px; y: 0px; width: parent.width; height: parent.height;
+                                        text: "−"; color: Theme.ink; font-size: Theme.text-xs; horizontal-alignment: center; vertical-alignment: center;
+                                    }
+                                }
+                                Text {
+                                    text: (root.lyrics-offset-ms >= 0 ? "+" : "") + root.lyrics-offset-ms + "ms";
+                                    color: Theme.ink-secondary;
+                                    font-size: Theme.text-xs;
+                                    vertical-alignment: center;
+                                }
+                                Rectangle {
+                                    width: 26px; height: 24px; y: (parent.height - self.height) / 2;
+                                    border-radius: Theme.radius-sm;
+                                    background: op-ta.has-hover ? Theme.bg-hover : Theme.bg-elevated;
+                                    border-width: 1px;
+                                    border-color: Theme.rule;
+                                    op-ta := TouchArea { mouse-cursor: pointer; clicked => { root.adjust-lyrics-offset(200); } }
+                                    Text {
+                                        x: 0px; y: 0px; width: parent.width; height: parent.height;
+                                        text: "+"; color: Theme.ink; font-size: Theme.text-xs; horizontal-alignment: center; vertical-alignment: center;
+                                    }
+                                }
+                            }
+                        }
+
+                        // TAB 1: ANTREAN (QUEUE)
+                        if root.right-tab == 1: VerticalLayout {
+                            vertical-stretch: 1;
+                            spacing: Theme.space-xs;
+                            HorizontalLayout {
+                                height: 24px;
+                                Text {
+                                    text: "Berikutnya di antrean";
+                                    color: Theme.ink-muted;
+                                    font-size: Theme.text-xs;
+                                    vertical-alignment: center;
+                                    horizontal-stretch: 1;
+                                    min-width: 0px;
+                                    overflow: elide;
+                                }
+                                if root.queue-items.length > 0: Rectangle {
+                                    width: 72px; height: 22px;
+                                    border-radius: Theme.radius-sm;
+                                    background: cq-ta.has-hover ? Theme.danger-soft : transparent;
+                                    cq-ta := TouchArea { mouse-cursor: pointer; clicked => { root.clear-queue(); } }
+                                    Text {
+                                        x: 0px; y: 0px; width: parent.width; height: parent.height;
+                                        text: "Kosongkan"; color: Theme.danger; font-size: Theme.text-xs; horizontal-alignment: center; vertical-alignment: center;
+                                    }
+                                }
+                            }
+                            ListView {
+                                vertical-stretch: 1;
+                                for q in root.queue-items: Rectangle {
+                                    height: 42px;
+                                    border-radius: Theme.radius-sm;
+                                    border-width: q.is-current ? 1px : 0px;
+                                    border-color: q.is-current ? Theme.rule : transparent;
+                                    background: q.is-current ? Theme.accent-soft : (qi-ta.has-hover ? Theme.bg-hover : transparent);
+                                    clip: true;
+                                    qi-ta := TouchArea {
+                                        mouse-cursor: pointer;
+                                        clicked => { root.play-queue-index(q.index); }
+                                    }
+                                    HorizontalLayout {
+                                        padding-left: 8px;
+                                        padding-right: 6px;
+                                        spacing: 6px;
+                                        VerticalLayout {
+                                            horizontal-stretch: 1;
+                                            min-width: 0px;
+                                            alignment: center;
+                                            Text {
+                                                text: q.title;
+                                                color: q.is-current ? Theme.accent : Theme.ink;
+                                                font-size: Theme.text-sm;
+                                                font-weight: q.is-current ? 600 : 400;
+                                                overflow: elide;
+                                            }
+                                            Text {
+                                                text: q.artist + " · " + q.chip;
+                                                color: Theme.ink-muted;
+                                                font-size: Theme.text-xs;
+                                                overflow: elide;
+                                            }
+                                        }
+                                        Rectangle {
+                                            width: 22px; height: 22px; y: (parent.height - self.height) / 2;
+                                            border-radius: Theme.radius-sm;
+                                            background: qu-ta.has-hover ? Theme.bg-elevated : transparent;
+                                            qu-ta := TouchArea { mouse-cursor: pointer; clicked => { if q.index > 0 { root.move-queue-item(q.index, q.index - 1); } } }
+                                            Text {
+                                                x: 0px; y: 0px; width: parent.width; height: parent.height;
+                                                text: "↑"; color: Theme.ink-muted; font-size: Theme.text-xs; horizontal-alignment: center; vertical-alignment: center;
+                                            }
+                                        }
+                                        Rectangle {
+                                            width: 22px; height: 22px; y: (parent.height - self.height) / 2;
+                                            border-radius: Theme.radius-sm;
+                                            background: qr-ta.has-hover ? Theme.danger-soft : transparent;
+                                            qr-ta := TouchArea { mouse-cursor: pointer; clicked => { root.remove-queue-index(q.index); } }
+                                            Text {
+                                                x: 0px; y: 0px; width: parent.width; height: parent.height;
+                                                text: "×"; color: Theme.danger; font-size: Theme.text-sm; horizontal-alignment: center; vertical-alignment: center;
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // TAB 2: INFO TEKNIS
+                        if root.right-tab == 2: Rectangle {
+                            vertical-stretch: 1;
+                            background: Theme.bg-input;
+                            border-radius: Theme.radius-md;
+                            border-width: 1px;
+                            border-color: Theme.rule;
+                            clip: true;
+
+                            info-scroll := ScrollView {
+                                x: 0px;
+                                y: 0px;
+                                width: parent.width;
+                                height: parent.height;
+                                VerticalLayout {
+                                    width: info-scroll.visible-width;
+                                    padding: Theme.space-sm;
+                                    spacing: 8px;
+                                    Text { text: "Detail Audio"; color: Theme.ink; font-size: Theme.text-sm; font-weight: 600; }
+                                    Text {
+                                        text: root.current-tech-summary != "" ? root.current-tech-summary : "Belum ada informasi teknis.";
+                                        color: Theme.ink-secondary;
+                                        font-size: Theme.text-sm;
+                                        wrap: word-wrap;
+                                    }
+                                    Text { text: "Lokasi / Sumber"; color: Theme.ink; font-size: Theme.text-sm; font-weight: 600; }
+                                    Text {
+                                        text: root.current-source-detail != "" ? root.current-source-detail : "—";
+                                        color: Theme.ink-muted;
+                                        font-size: Theme.text-xs;
+                                        wrap: word-wrap;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 3. BOTTOM LIQUID GLASS TRANSPORT DOCK (78px)
+            Rectangle {
+                height: 78px;
+                background: Theme.bg-surface;
+                border-radius: Theme.radius-xl;
+                border-width: 1px;
+                border-color: Theme.rule-strong;
+                drop-shadow-blur: 24px;
+                drop-shadow-offset-y: 8px;
+                drop-shadow-color: Theme.glass-shadow;
+                clip: true;
+
+                Rectangle {
+                    x: 0px;
+                    y: 0px;
+                    width: parent.width;
+                    height: parent.height;
+                    background: @linear-gradient(135deg, Theme.glass-sheen-top 0%, Theme.glass-sheen-mid 35%, transparent 70%);
+                }
+
+                Rectangle {
+                    x: 22px;
+                    y: 0px;
+                    width: parent.width - 44px;
+                    height: 1px;
+                    background: Theme.glass-highlight;
+                }
+
+                Rectangle {
+                    x: 22px;
+                    y: parent.height - 1px;
+                    width: parent.width - 44px;
+                    height: 1px;
+                    background: Theme.glass-rim-bottom;
+                }
+
+                HorizontalLayout {
+                    padding-left: Theme.space-sm;
+                    padding-right: Theme.space-sm;
+                    spacing: Theme.space-sm;
+
+                    // Left: mini track info
+                    Rectangle {
+                        width: root.width >= 900px ? 176px : 124px;
+                        clip: true;
+                        VerticalLayout {
+                            x: 0px;
+                            y: 0px;
+                            width: parent.width;
+                            height: parent.height;
+                            alignment: center;
+                            Text {
+                                text: root.current-title;
+                                color: Theme.ink;
+                                font-size: Theme.text-base;
+                                font-weight: 600;
+                                overflow: elide;
+                            }
+                            Text {
+                                text: root.is-buffering ? "Memuat stream..." : root.current-artist;
+                                color: root.is-buffering ? Theme.accent : Theme.ink-muted;
+                                font-size: Theme.text-xs;
+                                overflow: elide;
+                            }
+                        }
+                    }
+
+                    // Center: transport + scrub
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        min-width: 180px;
+                        alignment: center;
+                        spacing: 6px;
+
+                        HorizontalLayout {
+                            alignment: center;
+                            spacing: Theme.space-xs;
+
+                            Rectangle {
+                                width: 28px; height: 28px; y: (parent.height - self.height) / 2;
+                                border-radius: Theme.radius-sm;
+                                border-width: root.shuffle-on ? 1px : 0px;
+                                border-color: Theme.accent;
+                                background: root.shuffle-on ? Theme.accent-soft : (sh-ta.has-hover ? Theme.bg-hover : transparent);
+                                sh-ta := TouchArea { mouse-cursor: pointer; clicked => { root.toggle-shuffle(); } }
+                                IconShuffle {
+                                    x: (parent.width - self.width) / 2;
+                                    y: (parent.height - self.height) / 2;
+                                    stroke-color: root.shuffle-on ? Theme.accent : Theme.ink-muted;
+                                }
+                            }
+
+                            Rectangle {
+                                width: 30px; height: 30px; y: (parent.height - self.height) / 2;
+                                border-radius: Theme.radius-pill;
+                                background: pr-ta.has-hover ? Theme.bg-hover : transparent;
+                                pr-ta := TouchArea { mouse-cursor: pointer; clicked => { root.prev-track(); } }
+                                IconPrev { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
+                            }
+
+                            Rectangle {
+                                width: 36px; height: 36px;
+                                border-radius: Theme.radius-pill;
+                                background: root.is-buffering
+                                    ? Theme.accent-soft
+                                    : (pp-ta.has-hover ? Theme.accent-hover : Theme.accent);
+                                border-width: root.is-buffering ? 1.5px : 0px;
+                                border-color: Theme.accent;
+                                pp-ta := TouchArea { mouse-cursor: pointer; clicked => { root.toggle-pause(); } }
+                                if root.is-buffering: Text {
+                                    x: 0px; y: 0px; width: parent.width; height: parent.height;
+                                    text: "…";
+                                    color: Theme.accent;
+                                    font-size: Theme.text-base;
+                                    font-weight: 700;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                }
+                                if !root.is-buffering && root.is-playing: IconPause { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; fill-color: Theme.accent-ink; }
+                                if !root.is-buffering && !root.is-playing: IconPlay { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; fill-color: Theme.accent-ink; }
+                            }
+
+                            Rectangle {
+                                width: 30px; height: 30px; y: (parent.height - self.height) / 2;
+                                border-radius: Theme.radius-pill;
+                                background: nx-ta.has-hover ? Theme.bg-hover : transparent;
+                                nx-ta := TouchArea { mouse-cursor: pointer; clicked => { root.next-track(); } }
+                                IconNext { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
+                            }
+
+                            Rectangle {
+                                width: 34px; height: 28px; y: (parent.height - self.height) / 2;
+                                border-radius: Theme.radius-sm;
+                                border-width: root.repeat-mode > 0 ? 1px : 0px;
+                                border-color: Theme.accent;
+                                background: root.repeat-mode > 0 ? Theme.accent-soft : (rp-ta.has-hover ? Theme.bg-hover : transparent);
+                                rp-ta := TouchArea { mouse-cursor: pointer; clicked => { root.cycle-repeat(); } }
+                                HorizontalLayout {
+                                    alignment: center;
+                                    spacing: 2px;
+                                    IconRepeat {
+                                        y: (parent.height - self.height) / 2;
+                                        stroke-color: root.repeat-mode > 0 ? Theme.accent : Theme.ink-muted;
+                                    }
+                                    if root.repeat-mode == 2: Text {
+                                        text: "1";
+                                        color: Theme.accent;
+                                        font-size: Theme.text-xs;
+                                        font-weight: 700;
+                                        vertical-alignment: center;
+                                    }
+                                }
+                            }
+                        }
+
+                        // Scrub bar (strictly left-to-right fill)
+                        HorizontalLayout {
+                            spacing: 8px;
+                            Text {
+                                text: root.elapsed-text;
+                                color: Theme.ink-muted;
+                                font-size: Theme.text-xs;
+                                width: 36px;
+                                horizontal-alignment: right;
+                                vertical-alignment: center;
+                            }
+                            Rectangle {
+                                horizontal-stretch: 1;
+                                min-width: 60px;
+                                height: 16px;
+                                scrub-ta := TouchArea {
+                                    mouse-cursor: pointer;
+                                    pointer-event(ev) => {
+                                        if ev.kind == PointerEventKind.down {
+                                            root.seek-ratio(clamp(self.mouse-x / max(1px, parent.width), 0.0, 1.0));
+                                        }
+                                    }
+                                    moved => {
+                                        if self.pressed {
+                                            root.seek-ratio(clamp(self.mouse-x / max(1px, parent.width), 0.0, 1.0));
+                                        }
+                                    }
+                                }
+                                Rectangle {
+                                    x: 0px;
+                                    y: (parent.height - 5px) / 2;
+                                    height: 5px;
+                                    width: parent.width;
+                                    border-radius: 2.5px;
+                                    background: Theme.bg-elevated;
+                                    clip: true;
+                                    Rectangle {
+                                        x: 0px;
+                                        y: 0px;
+                                        width: parent.width * clamp(root.progress-ratio, 0.0, 1.0);
+                                        height: parent.height;
+                                        border-radius: 2.5px;
+                                        background: Theme.accent;
+                                    }
+                                }
+                                Rectangle {
+                                    x: clamp(parent.width * clamp(root.progress-ratio, 0.0, 1.0) - self.width / 2, 0px, max(0px, parent.width - self.width));
+                                    y: (parent.height - self.height) / 2;
+                                    width: (scrub-ta.has-hover || scrub-ta.pressed) ? 11px : 8px;
+                                    height: self.width;
+                                    border-radius: self.width / 2;
+                                    background: Theme.ink;
+                                    border-width: 1.5px;
+                                    border-color: Theme.accent;
+                                }
+                            }
+                            Text {
+                                text: root.duration-text;
+                                color: Theme.ink-muted;
+                                font-size: Theme.text-xs;
+                                width: 36px;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+
+                    // Right: Volume + %, EQ, Timer, Mini, Lirik, Keybind
+                    HorizontalLayout {
+                        spacing: 4px;
+                        y: (parent.height - self.height) / 2;
+                        height: 32px;
+
+                        Rectangle {
+                            width: 26px; height: 28px; y: (parent.height - self.height) / 2;
+                            border-radius: Theme.radius-sm;
+                            background: mut-ta.has-hover ? Theme.bg-hover : transparent;
+                            mut-ta := TouchArea { mouse-cursor: pointer; clicked => { root.toggle-mute(); } }
+                            if root.is-muted: IconMute { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
+                            if !root.is-muted: IconVolume { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
+                        }
+
+                        // Volume slider (strictly left-to-right fill)
+                        Rectangle {
+                            width: 64px; height: 28px; y: (parent.height - self.height) / 2;
+                            vol-ta := TouchArea {
+                                mouse-cursor: pointer;
+                                pointer-event(ev) => {
+                                    if ev.kind == PointerEventKind.down {
+                                        root.set-volume(clamp(self.mouse-x / max(1px, parent.width), 0.0, 1.0));
+                                    }
+                                }
+                                moved => {
+                                    if self.pressed {
+                                        root.set-volume(clamp(self.mouse-x / max(1px, parent.width), 0.0, 1.0));
+                                    }
+                                }
+                            }
+                            Rectangle {
+                                x: 0px;
+                                y: (parent.height - 5px) / 2;
+                                height: 5px;
+                                width: parent.width;
+                                border-radius: 2.5px;
+                                background: Theme.bg-elevated;
+                                clip: true;
+                                Rectangle {
+                                    x: 0px;
+                                    y: 0px;
+                                    width: parent.width * (root.is-muted ? 0.0 : clamp(root.volume, 0.0, 1.0));
+                                    height: parent.height;
+                                    border-radius: 2.5px;
+                                    background: root.is-muted ? Theme.danger : Theme.accent;
+                                }
+                            }
+                            Rectangle {
+                                x: clamp(parent.width * (root.is-muted ? 0.0 : clamp(root.volume, 0.0, 1.0)) - self.width / 2, 0px, max(0px, parent.width - self.width));
+                                y: (parent.height - self.height) / 2;
+                                width: (vol-ta.has-hover || vol-ta.pressed) ? 10px : 8px;
+                                height: self.width;
+                                border-radius: self.width / 2;
+                                background: Theme.ink;
+                                border-width: 1.5px;
+                                border-color: root.is-muted ? Theme.danger : Theme.accent;
+                            }
+                        }
+
+                        // Volume percentage readout
+                        Text {
+                            width: 34px;
+                            text: (root.is-muted ? 0 : round(clamp(root.volume, 0.0, 1.0) * 100)) + "%";
+                            color: root.is-muted ? Theme.danger : Theme.ink-secondary;
+                            font-size: Theme.text-xs;
+                            font-weight: 600;
+                            horizontal-alignment: right;
+                            vertical-alignment: center;
+                        }
+
+                        Rectangle {
+                            width: 34px; height: 28px; y: (parent.height - self.height) / 2;
+                            border-radius: Theme.radius-pill;
+                            background: root.eq-enabled ? Theme.accent-soft : (eqb-ta.has-hover ? Theme.bg-hover : Theme.bg-elevated);
+                            border-width: 1px;
+                            border-color: root.eq-enabled ? Theme.accent : Theme.rule;
+                            eqb-ta := TouchArea { mouse-cursor: pointer; clicked => { root.show-eq-overlay = !root.show-eq-overlay; } }
+                            Text {
+                                x: 0px; y: 0px; width: parent.width; height: parent.height;
+                                text: "EQ";
+                                color: root.eq-enabled ? Theme.accent : Theme.ink-secondary;
+                                font-size: Theme.text-xs;
+                                font-weight: 600;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                        }
+
+                        Rectangle {
+                            width: 44px; height: 28px; y: (parent.height - self.height) / 2;
+                            border-radius: Theme.radius-pill;
+                            background: root.sleep-timer-label != "" ? Theme.accent-soft : (slp-ta.has-hover ? Theme.bg-hover : Theme.bg-elevated);
+                            border-width: 1px;
+                            border-color: root.sleep-timer-label != "" ? Theme.accent : Theme.rule;
+                            slp-ta := TouchArea { mouse-cursor: pointer; clicked => { root.show-sleep-popup = !root.show-sleep-popup; } }
+                            Text {
+                                x: 0px; y: 0px; width: parent.width; height: parent.height;
+                                text: root.sleep-timer-label != "" ? root.sleep-timer-label : "Timer";
+                                color: root.sleep-timer-label != "" ? Theme.accent : Theme.ink-secondary;
+                                font-size: Theme.text-xs;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                                overflow: elide;
+                            }
+                        }
+
+                        Rectangle {
+                            width: 38px; height: 28px; y: (parent.height - self.height) / 2;
+                            border-radius: Theme.radius-pill;
+                            background: min-ta.has-hover ? Theme.bg-hover : Theme.bg-elevated;
+                            border-width: 1px;
+                            border-color: Theme.rule;
+                            min-ta := TouchArea { mouse-cursor: pointer; clicked => { root.open-mini-mode(); } }
+                            Text {
+                                x: 0px; y: 0px; width: parent.width; height: parent.height;
+                                text: "Mini"; color: Theme.ink-secondary; font-size: Theme.text-xs; horizontal-alignment: center; vertical-alignment: center;
+                            }
+                        }
+
+                        Rectangle {
+                            width: 42px; height: 28px; y: (parent.height - self.height) / 2;
+                            border-radius: Theme.radius-pill;
+                            background: root.right-panel-visible ? Theme.accent-soft : (pnl-ta.has-hover ? Theme.bg-hover : transparent);
+                            border-width: 1px;
+                            border-color: root.right-panel-visible ? Theme.accent : Theme.rule;
+                            pnl-ta := TouchArea { mouse-cursor: pointer; clicked => { root.right-panel-visible = !root.right-panel-visible; } }
+                            Text {
+                                x: 0px; y: 0px; width: parent.width; height: parent.height;
+                                text: "Lirik";
+                                color: root.right-panel-visible ? Theme.accent : Theme.ink-muted;
+                                font-size: Theme.text-xs;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                        }
+
+                        Rectangle {
+                            width: 28px; height: 28px; y: (parent.height - self.height) / 2;
+                            border-radius: Theme.radius-pill;
+                            background: root.show-shortcuts-overlay ? Theme.accent-soft : (kb-ta.has-hover ? Theme.bg-hover : Theme.bg-elevated);
+                            border-width: 1px;
+                            border-color: root.show-shortcuts-overlay ? Theme.accent : Theme.rule;
+                            kb-ta := TouchArea { mouse-cursor: pointer; clicked => { root.show-shortcuts-overlay = !root.show-shortcuts-overlay; } }
+                            Text {
+                                x: 0px; y: 0px; width: parent.width; height: parent.height;
+                                text: "?";
+                                color: root.show-shortcuts-overlay ? Theme.accent : Theme.ink-secondary;
+                                font-size: Theme.text-xs;
+                                font-weight: 700;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Toast notification (liquid glass pill)
+    if root.toast-text != "": Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: parent.height - 128px;
+        width: min(460px, parent.width - 48px);
+        height: 36px;
+        border-radius: Theme.radius-pill;
+        background: root.toast-is-error ? Theme.danger-soft : Theme.bg-glass-modal;
+        border-width: 1px;
+        border-color: root.toast-is-error ? Theme.danger : Theme.rule-strong;
+        drop-shadow-blur: 18px;
+        drop-shadow-offset-y: 5px;
+        drop-shadow-color: Theme.glass-shadow;
+        clip: true;
+
+        Text {
+            x: 14px;
+            y: 0px;
+            width: parent.width - 28px;
+            height: parent.height;
+            text: root.toast-text;
+            color: Theme.ink;
+            font-size: Theme.text-sm;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+
+    // Overlays
+    if root.show-device-popup: OutputDeviceOverlay {
+        width: parent.width;
+        height: parent.height;
+        devices: root.devices;
+        follow-default: root.follow-windows-default;
+        remember-profiles: root.remember-device-profiles;
+        auto-switch: root.auto-switch-device;
+        close-requested => { root.show-device-popup = false; root-focus.focus(); }
+        select-follow-default => { root.select-follow-default(); root.show-device-popup = false; root-focus.focus(); }
+        select-device(id) => { root.select-device(id); root.show-device-popup = false; root-focus.focus(); }
+        toggle-remember-profiles => { root.toggle-remember-profiles(); }
+        toggle-auto-switch => { root.toggle-auto-switch(); }
+    }
+
+    if root.show-eq-overlay: EqualizerOverlay {
+        width: parent.width;
+        height: parent.height;
+        enabled: root.eq-enabled;
+        auto-preamp: root.eq-auto-preamp;
+        active-preset: root.eq-active-preset;
+        preset-names: root.eq-preset-names;
+        bands: root.eq-bands;
+        preamp-label: root.eq-preamp-label;
+        close-requested => { root.show-eq-overlay = false; root-focus.focus(); }
+        toggle-enabled => { root.toggle-eq-enabled(); }
+        toggle-auto-preamp => { root.toggle-eq-auto-preamp(); }
+        select-preset(p) => { root.select-eq-preset(p); }
+        set-band-gain(idx, g) => { root.set-eq-band(idx, g); }
+        save-preset(name) => { root.save-eq-preset(name); }
+    }
+
+    if root.show-settings-overlay: SettingsOverlay {
+        width: parent.width;
+        height: parent.height;
+        folders: root.library-folders;
+        crossfade-secs: root.crossfade-secs;
+        silence-trim-enabled: root.silence-trim-enabled;
+        lyrics-auto-fetch: root.lyrics-auto-fetch;
+        lyrics-save-sidecar: root.lyrics-save-sidecar;
+        minimize-to-tray: root.minimize-to-tray;
+        visualizer-enabled: root.visualizer-enabled;
+        ytdlp-status-text: root.ytdlp-status-text;
+        is-dark: Theme.is-dark;
+        close-requested => { root.show-settings-overlay = false; root-focus.focus(); }
+        add-folder => { root.add-folder(); }
+        remove-folder(f) => { root.remove-folder(f); }
+        rescan-library => { root.rescan-library(); }
+        set-crossfade-secs(s) => { root.set-crossfade-secs(s); }
+        toggle-silence-trim => { root.toggle-silence-trim(); }
+        toggle-lyrics-auto => { root.toggle-lyrics-auto(); }
+        toggle-lyrics-sidecar => { root.toggle-lyrics-sidecar(); }
+        toggle-minimize-tray => { root.toggle-minimize-tray(); }
+        toggle-visualizer => { root.toggle-visualizer(); }
+        toggle-theme => { root.toggle-theme(); }
+        update-ytdlp => { root.update-ytdlp(); }
+    }
+
+    if root.show-sleep-popup: SleepTimerOverlay {
+        width: parent.width;
+        height: parent.height;
+        status-text: root.sleep-timer-label != "" ? "Aktif: " + root.sleep-timer-label : "Timer tidak aktif";
+        close-requested => { root.show-sleep-popup = false; root-focus.focus(); }
+        set-minutes(m) => { root.set-sleep-minutes(m); }
+        cancel-timer => { root.cancel-sleep-timer(); }
+    }
+
+    if root.show-playlist-confirm: PlaylistConfirmOverlay {
+        width: parent.width;
+        height: parent.height;
+        playlist-title: root.pending-playlist-title;
+        count: root.pending-playlist-count;
+        confirm => { root.confirm-playlist-import(); root-focus.focus(); }
+        cancel => { root.cancel-playlist-import(); root-focus.focus(); }
+    }
+
+    if root.show-shortcuts-overlay: ShortcutsOverlay {
+        width: parent.width;
+        height: parent.height;
+        close-requested => { root.show-shortcuts-overlay = false; root-focus.focus(); }
+    }
+
+    if root.show-track-ctx-menu: TrackContextMenuOverlay {
+        width: parent.width;
+        height: parent.height;
+        anchor-x: root.ctx-menu-x;
+        anchor-y: root.ctx-menu-y;
+        track-title: root.ctx-track-title;
+        track-artist: root.ctx-track-artist;
+        is-stream: root.ctx-track-is-stream;
+        is-unavailable: root.ctx-track-is-unavailable;
+        in-playlist: root.selected-playlist-id >= 0;
+        playlists: root.playlists;
+        close-requested => { root.show-track-ctx-menu = false; root-focus.focus(); }
+        play-now => {
+            root.show-track-ctx-menu = false;
+            root.play-track-at(root.ctx-row-index);
+            root-focus.focus();
+        }
+        play-next => {
+            root.show-track-ctx-menu = false;
+            root.play-next-track(root.ctx-track-id);
+            root-focus.focus();
+        }
+        add-to-queue => {
+            root.show-track-ctx-menu = false;
+            root.add-to-queue(root.ctx-track-id);
+            root-focus.focus();
+        }
+        add-to-playlist(pid) => {
+            root.show-track-ctx-menu = false;
+            root.add-track-to-playlist(root.ctx-track-id, pid);
+            root-focus.focus();
+        }
+        recheck => {
+            root.show-track-ctx-menu = false;
+            root.recheck-track(root.ctx-track-id);
+            root-focus.focus();
+        }
+        remove-from-playlist => {
+            root.show-track-ctx-menu = false;
+            root.remove-from-playlist(root.ctx-track-id, root.ctx-row-index);
+            root-focus.focus();
+        }
+        delete-from-list => {
+            root.show-track-ctx-menu = false;
+            root.delete-track-from-list(root.ctx-track-id);
+            root-focus.focus();
+        }
+    }
+}

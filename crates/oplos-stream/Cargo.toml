@@ -1,0 +1,13 @@
+[package]
+name = "oplos-stream"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+oplos-core = { workspace = true }
+symphonia-core = "0.6.1"
+ureq = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+log = { workspace = true }

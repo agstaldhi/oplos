@@ -1,0 +1,14 @@
+[package]
+name = "oplos-audio"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+oplos-core = { workspace = true }
+symphonia = { workspace = true }
+symphonia-opus = { workspace = true }
+rubato = { workspace = true }
+rtrb = { workspace = true }
+windows = { workspace = true }
+windows-core = "0.101.0"
+log = { workspace = true }

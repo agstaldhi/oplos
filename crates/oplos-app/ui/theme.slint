@@ -1,0 +1,92 @@
+export global Theme {
+    in-out property <bool> is-dark: true;
+
+    // Liquid aurora background gradient + reactive ambient glow tokens
+    out property <color> aurora-base-start: is-dark ? #070b16 : #e3ecfa;
+    out property <color> aurora-base-mid: is-dark ? #0d152a : #f4ece7;
+    out property <color> aurora-base-end: is-dark ? #16102b : #dce8f8;
+    out property <color> aurora-glow-1: is-dark ? #e5a93c40 : #f2b44b52;
+    out property <color> aurora-glow-2: is-dark ? #39c68d38 : #2eb87e44;
+    out property <color> aurora-glow-3: is-dark ? #6382f63a : #6b8af546;
+    out property <color> backdrop-veil: is-dark ? #070b1768 : #f5f8fd72;
+
+    // Audio-reactive spectrum wave palette
+    out property <color> vis-bar-top: is-dark ? #f4bf5aa8 : #c9801494;
+    out property <color> vis-bar-mid: is-dark ? #42cc946e : #1f9b6862;
+    out property <color> vis-bar-glow: is-dark ? #7390fa46 : #4e71e840;
+    out property <color> vis-horizon: is-dark ? #ffffff22 : #ffffffa6;
+
+    // Liquid Glass surfaces (balanced translucency + crisp readability)
+    out property <color> bg-ground: is-dark ? #080c18 : #e7eef9;
+    out property <color> bg-rail: is-dark ? #11182b62 : #ffffff68;
+    out property <color> bg-surface: is-dark ? #1620385c : #ffffff78;
+    out property <color> bg-elevated: is-dark ? #2a375882 : #ffffffb0;
+    out property <color> bg-glass-modal: is-dark ? #11192ce2 : #f7faffea;
+    out property <color> bg-hover: is-dark ? #ffffff1e : #0f172a12;
+    out property <color> bg-row-alt: is-dark ? #ffffff08 : #0f172a06;
+    out property <color> bg-input: is-dark ? #09102062 : #ffffff70;
+    out property <color> bg-capsule: is-dark ? #0b122274 : #ffffff82;
+    out property <color> bg-scrim: is-dark ? #040710a2 : #0f172a46;
+
+    // Ink hierarchy (high contrast >= 4.5:1)
+    out property <color> ink: is-dark ? #f7f5f0 : #141822;
+    out property <color> ink-secondary: is-dark ? #d5daea : #31384a;
+    out property <color> ink-muted: is-dark ? #a1aac2 : #566078;
+
+    // Specular liquid glass borders, caustic sheen & depth
+    out property <color> rule: is-dark ? #ffffff2c : #ffffffc6;
+    out property <color> rule-strong: is-dark ? #ffffff52 : #fffffff4;
+    out property <color> glass-highlight: is-dark ? #ffffff58 : #fffffff8;
+    out property <color> glass-rim-bottom: is-dark ? #ffffff14 : #94a3b844;
+    out property <color> glass-sheen-top: is-dark ? #ffffff18 : #ffffff8a;
+    out property <color> glass-sheen-mid: is-dark ? #ffffff05 : #ffffff24;
+    out property <color> glass-shadow: is-dark ? #00000066 : #14234628;
+
+    // Signals: amber baton, live jade lock, vermilion warning
+    out property <color> accent: is-dark ? #ebb047 : #c47e12;
+    out property <color> accent-hover: is-dark ? #f5c163 : #d88d1b;
+    out property <color> accent-soft: is-dark ? #e0a43b34 : #c47e1226;
+    out property <color> accent-ink: is-dark ? #12151f : #fcfaf5;
+
+    out property <color> live: is-dark ? #46c992 : #1d8558;
+    out property <color> live-soft: is-dark ? #3fb98430 : #1d855826;
+
+    out property <color> danger: is-dark ? #f06e6e : #c23b3b;
+    out property <color> danger-soft: is-dark ? #e05a5a36 : #c23b3b24;
+
+    // Translucent glass source chips
+    out property <color> chip-local-bg: is-dark ? #ffffff1a : #0f172a12;
+    out property <color> chip-local-ink: is-dark ? #d4daea : #343b4d;
+    out property <color> chip-yt-bg: is-dark ? #e0a43b32 : #f59e0b26;
+    out property <color> chip-yt-ink: is-dark ? #f5c063 : #8c5308;
+    out property <color> chip-ytm-bg: is-dark ? #f06e9032 : #e11d4822;
+    out property <color> chip-ytm-ink: is-dark ? #f58ea7 : #992944;
+    out property <color> chip-sc-bg: is-dark ? #ef8c4732 : #ea580c22;
+    out property <color> chip-sc-ink: is-dark ? #f3a166 : #9b4813;
+    out property <color> chip-bc-bg: is-dark ? #4fbce630 : #0284c722;
+    out property <color> chip-bc-ink: is-dark ? #7ad0f0 : #146385;
+    out property <color> chip-web-bg: is-dark ? #7a9ae630 : #2563eb20;
+    out property <color> chip-web-ink: is-dark ? #a8c0f0 : #2e4a80;
+
+    // Fixed spacing scale
+    out property <length> space-2xs: 4px;
+    out property <length> space-xs: 8px;
+    out property <length> space-sm: 12px;
+    out property <length> space-md: 16px;
+    out property <length> space-lg: 24px;
+
+    // Liquid glass radii
+    out property <length> radius-sm: 8px;
+    out property <length> radius-md: 12px;
+    out property <length> radius-lg: 18px;
+    out property <length> radius-xl: 22px;
+    out property <length> radius-pill: 999px;
+
+    // Type scale
+    out property <length> text-xs: 11px;
+    out property <length> text-sm: 12px;
+    out property <length> text-base: 14px;
+    out property <length> text-md: 16px;
+    out property <length> text-lg: 20px;
+    out property <length> text-xl: 24px;
+}

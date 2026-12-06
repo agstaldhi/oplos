@@ -1,0 +1,59 @@
+export struct TrackRow {
+    id: int,
+    index: int,
+    title: string,
+    artist: string,
+    album: string,
+    chip: string,
+    is-stream: bool,
+    is-unavailable: bool,
+    unavailable-reason: string,
+    duration-text: string,
+    is-playing: bool,
+}
+
+export struct DeviceItem {
+    endpoint-id: string,
+    name: string,
+    form-factor: string, // "speakers" | "headphones" | "hdmi" | "unknown"
+    sample-rate-text: string,
+    is-default: bool,
+    is-active: bool,
+}
+
+export struct PlaylistItem {
+    id: int,
+    name: string,
+    count: int,
+}
+
+export struct FolderFilterItem {
+    path: string,
+    label: string,
+    count: int,
+    is-subfolder: bool,
+}
+
+export struct LyricRow {
+    index: int,
+    t-ms: int,
+    text: string,
+    is-active: bool,
+    is-synced: bool,
+}
+
+export struct QueueRow {
+    index: int,
+    track-id: int,
+    title: string,
+    artist: string,
+    chip: string,
+    duration-text: string,
+    is-current: bool,
+}
+
+export struct EqBandItem {
+    index: int,
+    label: string,
+    gain-db: float,
+}

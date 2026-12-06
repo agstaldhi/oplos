@@ -1,0 +1,16 @@
+[package]
+name = "oplos-library"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+oplos-core = { workspace = true }
+rusqlite = { workspace = true }
+lofty = { workspace = true }
+walkdir = { workspace = true }
+notify = { workspace = true }
+zune-jpeg = { workspace = true }
+png = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+log = { workspace = true }

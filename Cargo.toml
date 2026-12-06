@@ -1,0 +1,75 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/oplos-core",
+    "crates/oplos-audio",
+    "crates/oplos-library",
+    "crates/oplos-stream",
+    "crates/oplos-lyrics",
+    "crates/oplos-platform",
+    "crates/oplos-app",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+
+[workspace.dependencies]
+oplos-core = { path = "crates/oplos-core" }
+oplos-audio = { path = "crates/oplos-audio" }
+oplos-library = { path = "crates/oplos-library" }
+oplos-stream = { path = "crates/oplos-stream" }
+oplos-lyrics = { path = "crates/oplos-lyrics" }
+oplos-platform = { path = "crates/oplos-platform" }
+
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+toml = "0.8"
+log = "0.4"
+rtrb = "0.4.1"
+rubato = "5.1.0"
+symphonia = { version = "0.6.1", default-features = false, features = ["opt-simd", "all-meta", "aac", "alac", "flac", "mp3", "vorbis", "pcm", "adpcm", "isomp4", "mkv", "ogg", "wav", "aiff"] }
+symphonia-opus = "0.1.3"
+lofty = "0.25.5"
+rusqlite = { version = "0.43.0", features = ["bundled"] }
+ureq = { version = "3.5.2", default-features = false, features = ["native-tls", "gzip", "json"] }
+walkdir = "2.5"
+notify = "9.0.0"
+sha2 = "0.10"
+zune-jpeg = "0.5"
+png = "0.17"
+slint = { version = "1.19.1", default-features = false, features = ["std", "backend-winit", "renderer-software", "compat-1-2"] }
+slint-build = "1.19.1"
+windows = { version = "0.101.0", features = [
+    "Win32_Foundation",
+    "Win32_Media_Audio",
+    "Win32_Media_Multimedia",
+    "Win32_Security",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_Threading",
+    "Win32_System_Variant",
+    "Win32_System_DataExchange",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Memory",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_Common",
+    "Win32_UI_Shell_PropertiesSystem",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_Devices_FunctionDiscovery",
+    "Win32_Graphics_Gdi",
+] }
+
+[profile.release]
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[profile.release.package.oplos-audio]
+opt-level = 3
+
+[profile.release.package.rubato]
+opt-level = 3
