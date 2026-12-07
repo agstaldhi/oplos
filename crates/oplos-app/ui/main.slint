@@ -3,7 +3,8 @@ import { TrackRow, DeviceItem, PlaylistItem, FolderFilterItem, LyricRow, QueueRo
 import {
     OplosLogoMark, IconPlay, IconPause, IconPrev, IconNext, IconShuffle, IconRepeat,
     IconSearch, IconVolume, IconMute, IconSpeaker, IconHeadphones, IconHdmi,
-    IconWarning, IconClose, IconEq, IconFolder, IconSettings, IconChevronDown
+    IconWarning, IconClose, IconEq, IconFolder, IconSettings, IconThemeSun, IconThemeMoon, IconChevronDown,
+    IconWinMinimize, IconWinMaximize, IconWinRestore
 } from "icons.slint";
 import {
     OutputDeviceOverlay, EqualizerOverlay, SettingsOverlay, SleepTimerOverlay,
@@ -13,93 +14,20 @@ import { ListView, ScrollView, LineEdit } from "std-widgets.slint";
 
 export { Theme, TrackRow, DeviceItem, PlaylistItem, LyricRow, QueueRow, EqBandItem }
 
-component AuroraBackdrop inherits Rectangle {
-    in property <image> blurred-cover;
-    in property <bool> has-cover: false;
-    in property <bool> visualizer-enabled: true;
-    in property <float> vis-phase: 0.0;
-    in property <float> vis-bass: 0.0;
-    in property <float> vis-mid: 0.0;
-    in property <float> vis-high: 0.0;
-    in property <float> vis-energy: 0.0;
-    in property <image> vis-wave;
-    in property <bool> compact-mode: false;
-
-    clip: true;
-    background: @linear-gradient(135deg, Theme.aurora-base-start 0%, Theme.aurora-base-mid 48%, Theme.aurora-base-end 100%);
-
-    // Moving liquid aurora ambient orbs (audio-reactive when playing)
-    Rectangle {
-        x: -parent.width * 0.14 + parent.width * 0.10 * sin(root.vis-phase * 1rad);
-        y: -parent.height * 0.22 + parent.height * 0.09 * cos(root.vis-phase * 0.7rad);
-        width: parent.width * (0.64 + root.vis-bass * 0.18);
-        height: self.width;
-        border-radius: self.width / 2;
-        opacity: 0.80 + root.vis-bass * 0.20;
-        background: @radial-gradient(circle, Theme.aurora-glow-1 0%, transparent 70%);
-    }
-
-    Rectangle {
-        x: parent.width * 0.44 - parent.width * 0.12 * cos(root.vis-phase * 0.85rad);
-        y: parent.height * 0.28 - parent.height * 0.10 * sin(root.vis-phase * 0.65rad);
-        width: parent.width * (0.60 + root.vis-mid * 0.18);
-        height: self.width;
-        border-radius: self.width / 2;
-        opacity: 0.78 + root.vis-mid * 0.22;
-        background: @radial-gradient(circle, Theme.aurora-glow-2 0%, transparent 70%);
-    }
-
-    Rectangle {
-        x: parent.width * 0.26 + parent.width * 0.14 * sin(root.vis-phase * 1.15rad + 1.4rad);
-        y: -parent.height * 0.26 + parent.height * 0.11 * sin(root.vis-phase * 0.9rad);
-        width: parent.width * (0.54 + root.vis-high * 0.18);
-        height: self.width;
-        border-radius: self.width / 2;
-        opacity: 0.76 + root.vis-high * 0.24;
-        background: @radial-gradient(circle, Theme.aurora-glow-3 0%, transparent 70%);
-    }
-
-    // Blurred album cover layer breathing subtly with music energy
-    if root.has-cover: Image {
-        x: -parent.width * root.vis-energy * 0.025;
-        y: -parent.height * root.vis-energy * 0.025;
-        width: parent.width * (1.0 + root.vis-energy * 0.05);
-        height: parent.height * (1.0 + root.vis-energy * 0.05);
-        source: root.blurred-cover;
-        image-fit: cover;
-        opacity: (Theme.is-dark ? 0.40 : 0.28) + root.vis-energy * 0.12;
-    }
-
-    // Translucent readability veil beneath the glowing waveform
-    Rectangle {
-        x: 0px;
-        y: 0px;
-        width: parent.width;
-        height: parent.height;
-        background: Theme.backdrop-veil;
-    }
-
-    // Continuous glowing audio waveform (static straight line when idle/paused)
-    if root.visualizer-enabled: Image {
-        x: 0px;
-        y: root.compact-mode ? parent.height * 0.14 : parent.height * 0.26;
-        width: parent.width;
-        height: root.compact-mode ? parent.height * 0.72 : parent.height * 0.48;
-        source: root.vis-wave;
-        image-fit: fill;
-        opacity: clamp(0.45 + root.vis-energy * 0.55, 0.0, 1.0);
-    }
-}
-
 component SourceChip inherits Rectangle {
     in property <string> label;
     in property <bool> is-stream;
 
-    height: 22px;
-    width: 48px;
-    border-radius: Theme.radius-sm;
+    height: 20px;
+    width: 46px;
+    border-radius: Theme.radius-xs;
     border-width: 1px;
-    border-color: Theme.rule;
+    border-color: !is-stream ? Theme.chip-local-ink
+        : label == "YT" ? Theme.chip-yt-ink
+        : label == "YTM" ? Theme.chip-ytm-ink
+        : label == "SC" ? Theme.chip-sc-ink
+        : label == "BC" ? Theme.chip-bc-ink
+        : Theme.chip-web-ink;
     clip: true;
     background: !is-stream ? Theme.chip-local-bg
         : label == "YT" ? Theme.chip-yt-bg
@@ -121,7 +49,7 @@ component SourceChip inherits Rectangle {
             : label == "BC" ? Theme.chip-bc-ink
             : Theme.chip-web-ink;
         font-size: Theme.text-xs;
-        font-weight: 600;
+        font-weight: 700;
         horizontal-alignment: center;
         vertical-alignment: center;
         overflow: elide;
@@ -130,7 +58,8 @@ component SourceChip inherits Rectangle {
 
 export component MiniWindow inherits Window {
     title: "Oplos Mini";
-    width: 392px;
+    no-frame: true;
+    width: 400px;
     height: 164px;
     always-on-top: true;
     background: Theme.bg-ground;
@@ -154,23 +83,6 @@ export component MiniWindow inherits Window {
     callback prev-track();
     callback next-track();
     callback expand-main();
-
-    AuroraBackdrop {
-        x: 0px;
-        y: 0px;
-        width: parent.width;
-        height: parent.height;
-        blurred-cover: root.blurred-cover;
-        has-cover: root.has-cover;
-        visualizer-enabled: root.visualizer-enabled;
-        vis-phase: root.vis-phase;
-        vis-bass: root.vis-bass;
-        vis-mid: root.vis-mid;
-        vis-high: root.vis-high;
-        vis-energy: root.vis-energy;
-        vis-wave: root.vis-wave;
-        compact-mode: true;
-    }
 
     mini-focus := FocusScope {
         x: 0px;
@@ -198,146 +110,194 @@ export component MiniWindow inherits Window {
         }
 
         VerticalLayout {
-            padding: Theme.space-sm;
-            spacing: Theme.space-xs;
+            padding: 0px;
+            spacing: 0px;
 
+            // Top track bar (draggable via WindowMoveArea)
             Rectangle {
-                vertical-stretch: 1;
-                background: Theme.bg-surface;
-                border-radius: Theme.radius-xl;
-                border-width: 1px;
-                border-color: Theme.rule-strong;
+                height: 54px;
+                background: Theme.bg-rail;
                 clip: true;
 
-                // Diagonal liquid glass caustic sheen
-                Rectangle {
+                WindowMoveArea {
                     x: 0px;
                     y: 0px;
                     width: parent.width;
                     height: parent.height;
-                    background: @linear-gradient(135deg, Theme.glass-sheen-top 0%, Theme.glass-sheen-mid 38%, transparent 72%);
+                    enabled: true;
                 }
 
                 Rectangle {
-                    x: 18px;
-                    y: 0px;
-                    width: parent.width - 36px;
+                    y: parent.height - 1px;
+                    width: parent.width;
                     height: 1px;
-                    background: Theme.glass-highlight;
+                    background: Theme.rule;
                 }
 
-                VerticalLayout {
-                    padding: Theme.space-sm;
+                HorizontalLayout {
+                    padding-left: Theme.space-sm;
+                    padding-right: Theme.space-sm;
                     spacing: Theme.space-xs;
 
-                    HorizontalLayout {
-                        spacing: Theme.space-xs;
-                        OplosLogoMark { size: 20px; y: (parent.height - self.height) / 2; }
-                        VerticalLayout {
-                            horizontal-stretch: 1;
-                            min-width: 0px;
-                            alignment: center;
-                            Text {
-                                text: root.track-title;
-                                color: Theme.ink;
-                                font-size: Theme.text-base;
-                                font-weight: 600;
-                                overflow: elide;
-                            }
-                            if root.track-artist != "": Text {
-                                text: root.track-artist;
-                                color: Theme.ink-muted;
-                                font-size: Theme.text-xs;
-                                overflow: elide;
-                            }
-                        }
-                        Rectangle {
-                            width: 72px;
-                            height: 26px;
-                            y: (parent.height - self.height) / 2;
-                            border-radius: Theme.radius-pill;
-                            background: exp-ta.has-hover ? Theme.bg-hover : Theme.bg-elevated;
-                            border-width: 1px;
-                            border-color: Theme.rule-strong;
-                            exp-ta := TouchArea {
-                                mouse-cursor: pointer;
-                                clicked => { root.expand-main(); }
-                            }
-                            Text {
-                                x: 0px;
-                                y: 0px;
-                                width: parent.width;
-                                height: parent.height;
-                                text: "Kembali";
-                                color: Theme.ink-secondary;
-                                font-size: Theme.text-xs;
-                                horizontal-alignment: center;
-                                vertical-alignment: center;
-                            }
-                        }
+                    OplosLogoMark {
+                        size: 22px;
+                        y: (parent.height - self.height) / 2;
                     }
 
-                    Rectangle {
-                        vertical-stretch: 1;
-                        background: Theme.bg-input;
-                        border-radius: Theme.radius-md;
-                        border-width: 1px;
-                        border-color: Theme.rule;
-                        clip: true;
-
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        min-width: 0px;
+                        alignment: center;
                         Text {
-                            x: 10px;
-                            y: 4px;
-                            width: parent.width - 20px;
-                            height: parent.height - 8px;
-                            text: root.active-lyric != "" ? root.active-lyric : "Lirik tersinkron akan tampil di sini";
-                            color: root.active-lyric != "" ? Theme.accent : Theme.ink-muted;
-                            font-size: Theme.text-sm;
-                            font-weight: 500;
-                            horizontal-alignment: center;
-                            vertical-alignment: center;
-                            wrap: word-wrap;
+                            text: root.track-title;
+                            color: Theme.ink;
+                            font-size: Theme.text-base;
+                            font-weight: 600;
+                            overflow: elide;
+                        }
+                        if root.track-artist != "": Text {
+                            text: root.track-artist;
+                            color: Theme.ink-muted;
+                            font-size: Theme.text-xs;
                             overflow: elide;
                         }
                     }
 
-                    HorizontalLayout {
-                        alignment: center;
-                        spacing: Theme.space-md;
-                        Rectangle {
-                            width: 30px; height: 30px; border-radius: Theme.radius-pill;
-                            background: mp-ta.has-hover ? Theme.bg-hover : transparent;
-                            mp-ta := TouchArea { mouse-cursor: pointer; clicked => { root.prev-track(); } }
-                            IconPrev { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
+                    Rectangle {
+                        width: 68px;
+                        height: 26px;
+                        y: (parent.height - self.height) / 2;
+                        border-radius: Theme.radius-sm;
+                        background: exp-ta.has-hover ? Theme.bg-hover : Theme.bg-elevated;
+                        border-width: 1px;
+                        border-color: Theme.rule-strong;
+                        exp-ta := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.expand-main(); }
                         }
-                        Rectangle {
-                            width: 34px; height: 34px; border-radius: Theme.radius-pill;
-                            background: mpl-ta.has-hover ? Theme.accent-hover : Theme.accent;
-                            mpl-ta := TouchArea { mouse-cursor: pointer; clicked => { root.toggle-pause(); } }
-                            if root.is-playing: IconPause { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; fill-color: Theme.accent-ink; }
-                            if !root.is-playing: IconPlay { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; fill-color: Theme.accent-ink; }
+                        Text {
+                            x: 0px;
+                            y: 0px;
+                            width: parent.width;
+                            height: parent.height;
+                            text: "Kembali";
+                            color: Theme.ink-secondary;
+                            font-size: Theme.text-xs;
+                            font-weight: 500;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
                         }
-                        Rectangle {
-                            width: 30px; height: 30px; border-radius: Theme.radius-pill;
-                            background: mn-ta.has-hover ? Theme.bg-hover : transparent;
-                            mn-ta := TouchArea { mouse-cursor: pointer; clicked => { root.next-track(); } }
-                            IconNext { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
-                        }
+                    }
+                }
+            }
+
+            // Center lyric strip + subtle oscilloscope line
+            Rectangle {
+                vertical-stretch: 1;
+                background: Theme.bg-surface;
+                clip: true;
+
+                if root.visualizer-enabled: Image {
+                    x: 0px;
+                    y: parent.height - 20px;
+                    width: parent.width;
+                    height: 20px;
+                    source: root.vis-wave;
+                    image-fit: fill;
+                    opacity: clamp(0.28 + root.vis-energy * 0.52, 0.0, 0.8);
+                }
+
+                Text {
+                    x: 14px;
+                    y: 4px;
+                    width: parent.width - 28px;
+                    height: parent.height - 8px;
+                    text: root.active-lyric != "" ? root.active-lyric : "Lirik tersinkron akan tampil di sini";
+                    color: root.active-lyric != "" ? Theme.accent : Theme.ink-muted;
+                    font-size: Theme.text-sm;
+                    font-weight: 600;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    wrap: word-wrap;
+                    overflow: elide;
+                }
+            }
+
+            // Bottom transport strip
+            Rectangle {
+                height: 46px;
+                background: Theme.bg-rail;
+
+                Rectangle {
+                    y: 0px;
+                    width: parent.width;
+                    height: 1px;
+                    background: Theme.rule;
+                }
+
+                HorizontalLayout {
+                    alignment: center;
+                    spacing: Theme.space-sm;
+
+                    Rectangle {
+                        width: 30px;
+                        height: 28px;
+                        y: (parent.height - self.height) / 2;
+                        border-radius: Theme.radius-sm;
+                        background: mp-ta.has-hover ? Theme.bg-hover : Theme.bg-elevated;
+                        border-width: 1px;
+                        border-color: Theme.rule-strong;
+                        mp-ta := TouchArea { mouse-cursor: pointer; clicked => { root.prev-track(); } }
+                        IconPrev { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; icon-size: 13px; }
+                    }
+
+                    Rectangle {
+                        width: 38px;
+                        height: 30px;
+                        y: (parent.height - self.height) / 2;
+                        border-radius: Theme.radius-sm;
+                        background: mpl-ta.has-hover ? Theme.accent-hover : Theme.accent;
+                        mpl-ta := TouchArea { mouse-cursor: pointer; clicked => { root.toggle-pause(); } }
+                        if root.is-playing: IconPause { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; icon-size: 14px; fill-color: Theme.accent-ink; }
+                        if !root.is-playing: IconPlay { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; icon-size: 14px; fill-color: Theme.accent-ink; }
+                    }
+
+                    Rectangle {
+                        width: 30px;
+                        height: 28px;
+                        y: (parent.height - self.height) / 2;
+                        border-radius: Theme.radius-sm;
+                        background: mn-ta.has-hover ? Theme.bg-hover : Theme.bg-elevated;
+                        border-width: 1px;
+                        border-color: Theme.rule-strong;
+                        mn-ta := TouchArea { mouse-cursor: pointer; clicked => { root.next-track(); } }
+                        IconNext { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; icon-size: 13px; }
                     }
                 }
             }
         }
     }
+
+    Rectangle {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
+        height: parent.height;
+        border-width: 1px;
+        border-color: Theme.rule-strong;
+    }
 }
 
 export component MainWindow inherits Window {
     title: "Oplos";
-    preferred-width: 1080px;
-    preferred-height: 680px;
+    no-frame: true;
+    preferred-width: 1240px;
+    preferred-height: 760px;
     min-width: 720px;
     min-height: 480px;
     background: Theme.bg-ground;
     forward-focus: root-focus;
+    in-out property <bool> window-maximized: false;
 
     // Library & view state
     in-out property <string> search-text: "";
@@ -500,25 +460,11 @@ export component MainWindow inherits Window {
     callback confirm-playlist-import();
     callback cancel-playlist-import();
     callback check-smart-paste-shortcut();
+    callback window-minimize();
+    callback window-toggle-maximize();
+    callback window-close();
 
     property <string> new-playlist-name: "";
-
-    AuroraBackdrop {
-        x: 0px;
-        y: 0px;
-        width: parent.width;
-        height: parent.height;
-        blurred-cover: root.blurred-cover;
-        has-cover: root.has-cover;
-        visualizer-enabled: root.visualizer-enabled;
-        vis-phase: root.vis-phase;
-        vis-bass: root.vis-bass;
-        vis-mid: root.vis-mid;
-        vis-high: root.vis-high;
-        vis-energy: root.vis-energy;
-        vis-wave: root.vis-wave;
-        compact-mode: false;
-    }
 
     root-focus := FocusScope {
         x: 0px;
@@ -644,7 +590,7 @@ export component MainWindow inherits Window {
                 return accept;
             }
 
-            // Single-key media controls (skipped while typing in text inputs or preset name modal)
+            // Single-key media controls
             if !is-typing && !root.show-eq-overlay {
                 if ev.text == " " || ev.text == "k" || ev.text == "K" {
                     root.toggle-pause();
@@ -698,44 +644,30 @@ export component MainWindow inherits Window {
             reject
         }
 
+        // Flush full-bleed architectural layout (0px outer gaps, 1px hairline seams)
         VerticalLayout {
-            padding: 10px;
-            spacing: 10px;
+            padding: 0px;
+            spacing: 0px;
 
-            // 1. TOP LIQUID GLASS BAR (58px)
+            // 1. TOP SIGNAL & PATCH STRIP + INTEGRATED WINDOW BAR (52px)
             Rectangle {
-                height: 58px;
+                height: 52px;
                 background: Theme.bg-rail;
-                border-radius: Theme.radius-xl;
-                border-width: 1px;
-                border-color: Theme.rule-strong;
-                drop-shadow-blur: 20px;
-                drop-shadow-offset-y: 5px;
-                drop-shadow-color: Theme.glass-shadow;
                 clip: true;
 
-                Rectangle {
+                WindowMoveArea {
                     x: 0px;
                     y: 0px;
                     width: parent.width;
                     height: parent.height;
-                    background: @linear-gradient(135deg, Theme.glass-sheen-top 0%, Theme.glass-sheen-mid 35%, transparent 68%);
+                    enabled: true;
                 }
 
                 Rectangle {
-                    x: 22px;
-                    y: 0px;
-                    width: parent.width - 44px;
-                    height: 1px;
-                    background: Theme.glass-highlight;
-                }
-
-                Rectangle {
-                    x: 22px;
                     y: parent.height - 1px;
-                    width: parent.width - 44px;
+                    width: parent.width;
                     height: 1px;
-                    background: Theme.glass-rim-bottom;
+                    background: Theme.rule;
                 }
 
                 HorizontalLayout {
@@ -743,38 +675,58 @@ export component MainWindow inherits Window {
                     padding-right: Theme.space-md;
                     spacing: Theme.space-sm;
 
-                    // Wordmark
+                    // Brand zone
                     HorizontalLayout {
+                        width: root.width >= 820px ? 196px : 92px;
                         spacing: Theme.space-xs;
                         OplosLogoMark {
-                            size: 24px;
+                            size: 22px;
                             y: (parent.height - self.height) / 2;
                         }
                         Text {
-                            text: "Oplos";
+                            text: "OPLOS";
                             color: Theme.ink;
-                            font-size: Theme.text-lg;
+                            font-size: Theme.text-md;
                             font-weight: 700;
+                            letter-spacing: 0.8px;
                             vertical-alignment: center;
+                        }
+                        if root.width >= 820px: Rectangle {
+                            height: 20px;
+                            width: 54px;
+                            y: (parent.height - self.height) / 2;
+                            border-radius: Theme.radius-xs;
+                            background: Theme.bg-elevated;
+                            border-width: 1px;
+                            border-color: Theme.rule;
+                            Text {
+                                x: 0px; y: 0px; width: parent.width; height: parent.height;
+                                text: "WASAPI";
+                                color: Theme.ink-muted;
+                                font-size: Theme.text-xs;
+                                font-weight: 700;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
                         }
                     }
 
-                    // Search field (liquid glass capsule)
+                    // Search input
                     Rectangle {
-                        height: 36px;
+                        height: 34px;
                         y: (parent.height - self.height) / 2;
                         horizontal-stretch: 1;
-                        min-width: 110px;
-                        max-width: 290px;
+                        min-width: 120px;
+                        max-width: 300px;
                         background: Theme.bg-input;
-                        border-radius: Theme.radius-pill;
+                        border-radius: Theme.radius-sm;
                         border-width: 1px;
                         border-color: search-field.has-focus ? Theme.accent : Theme.rule;
                         clip: true;
 
                         HorizontalLayout {
                             padding-left: 10px;
-                            padding-right: 8px;
+                            padding-right: 6px;
                             spacing: 8px;
                             IconSearch { y: (parent.height - self.height) / 2; }
                             Rectangle {
@@ -782,21 +734,15 @@ export component MainWindow inherits Window {
                                 min-width: 0px;
                                 clip: true;
                                 if search-field.text == "": Text {
-                                    x: 0px;
-                                    y: 0px;
-                                    width: parent.width;
-                                    height: parent.height;
-                                    text: "Cari lagu, artis (Ctrl+F)";
+                                    x: 0px; y: 0px; width: parent.width; height: parent.height;
+                                    text: "Cari judul, artis, album...";
                                     color: Theme.ink-muted;
                                     font-size: Theme.text-sm;
                                     vertical-alignment: center;
                                     overflow: elide;
                                 }
                                 search-field := TextInput {
-                                    x: 0px;
-                                    y: 0px;
-                                    width: parent.width;
-                                    height: parent.height;
+                                    x: 0px; y: 0px; width: parent.width; height: parent.height;
                                     color: Theme.ink;
                                     font-size: Theme.text-sm;
                                     single-line: true;
@@ -805,24 +751,41 @@ export component MainWindow inherits Window {
                                     edited => { root.search-changed(self.text); }
                                 }
                             }
+                            if root.width >= 940px && search-field.text == "": Rectangle {
+                                width: 46px;
+                                height: 22px;
+                                y: (parent.height - self.height) / 2;
+                                border-radius: Theme.radius-xs;
+                                background: Theme.bg-elevated;
+                                border-width: 1px;
+                                border-color: Theme.rule;
+                                Text {
+                                    x: 0px; y: 0px; width: parent.width; height: parent.height;
+                                    text: "Ctrl+F";
+                                    color: Theme.ink-muted;
+                                    font-size: Theme.text-xs;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                }
+                            }
                         }
                     }
 
-                    // Link input + Tambah (liquid glass capsule)
+                    // Stream intake bar
                     Rectangle {
-                        height: 36px;
+                        height: 34px;
                         y: (parent.height - self.height) / 2;
                         horizontal-stretch: 1;
                         min-width: 150px;
                         max-width: 340px;
                         background: Theme.bg-input;
-                        border-radius: Theme.radius-pill;
+                        border-radius: Theme.radius-sm;
                         border-width: 1px;
                         border-color: link-field.has-focus ? Theme.accent : Theme.rule;
                         clip: true;
 
                         HorizontalLayout {
-                            padding-left: 14px;
+                            padding-left: 10px;
                             padding-right: 4px;
                             spacing: 6px;
                             Rectangle {
@@ -830,21 +793,15 @@ export component MainWindow inherits Window {
                                 min-width: 0px;
                                 clip: true;
                                 if link-field.text == "": Text {
-                                    x: 0px;
-                                    y: 0px;
-                                    width: parent.width;
-                                    height: parent.height;
-                                    text: "Tempel tautan YouTube / SoundCloud...";
+                                    x: 0px; y: 0px; width: parent.width; height: parent.height;
+                                    text: "Tempel tautan YT / YTM / SC / BC...";
                                     color: Theme.ink-muted;
                                     font-size: Theme.text-sm;
                                     vertical-alignment: center;
                                     overflow: elide;
                                 }
                                 link-field := TextInput {
-                                    x: 0px;
-                                    y: 0px;
-                                    width: parent.width;
-                                    height: parent.height;
+                                    x: 0px; y: 0px; width: parent.width; height: parent.height;
                                     color: Theme.ink;
                                     font-size: Theme.text-sm;
                                     single-line: true;
@@ -860,10 +817,10 @@ export component MainWindow inherits Window {
                                 }
                             }
                             Rectangle {
-                                width: 68px;
-                                height: 28px;
+                                width: 64px;
+                                height: 26px;
                                 y: (parent.height - self.height) / 2;
-                                border-radius: Theme.radius-pill;
+                                border-radius: Theme.radius-sm;
                                 background: addlink-ta.has-hover ? Theme.accent-hover : Theme.accent;
                                 addlink-ta := TouchArea {
                                     mouse-cursor: pointer;
@@ -876,10 +833,7 @@ export component MainWindow inherits Window {
                                     }
                                 }
                                 Text {
-                                    x: 0px;
-                                    y: 0px;
-                                    width: parent.width;
-                                    height: parent.height;
+                                    x: 0px; y: 0px; width: parent.width; height: parent.height;
                                     text: "Tambah";
                                     color: Theme.accent-ink;
                                     font-size: Theme.text-xs;
@@ -891,78 +845,195 @@ export component MainWindow inherits Window {
                         }
                     }
 
-                    // Output Device Switcher (<= 2 clicks, liquid glass capsule)
-                    Rectangle {
-                        height: 36px;
+                    // Right Utility: WASAPI Patchbay Switcher + Theme + Settings
+                    HorizontalLayout {
+                        spacing: 6px;
                         y: (parent.height - self.height) / 2;
-                        min-width: 140px;
-                        max-width: 240px;
-                        background: devbtn-ta.has-hover ? Theme.bg-hover : Theme.bg-elevated;
-                        border-radius: Theme.radius-pill;
-                        border-width: 1px;
-                        border-color: root.show-device-popup ? Theme.accent : Theme.rule-strong;
-                        clip: true;
+                        height: 34px;
 
-                        devbtn-ta := TouchArea {
-                            mouse-cursor: pointer;
-                            clicked => { root.show-device-popup = !root.show-device-popup; }
+                        Rectangle {
+                            height: 34px;
+                            min-width: 138px;
+                            max-width: 230px;
+                            background: devbtn-ta.has-hover ? Theme.bg-hover : Theme.bg-surface;
+                            border-radius: Theme.radius-sm;
+                            border-width: 1px;
+                            border-color: root.show-device-popup ? Theme.accent : Theme.rule-strong;
+                            clip: true;
+
+                            devbtn-ta := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { root.show-device-popup = !root.show-device-popup; }
+                            }
+
+                            HorizontalLayout {
+                                padding-left: 10px;
+                                padding-right: 10px;
+                                spacing: 8px;
+
+                                Rectangle {
+                                    width: 8px;
+                                    height: 8px;
+                                    y: (parent.height - self.height) / 2;
+                                    border-radius: 4px;
+                                    background: root.is-device-switching ? Theme.accent : Theme.live;
+                                }
+
+                                if root.active-device-form-factor == "headphones": IconHeadphones {
+                                    y: (parent.height - self.height) / 2;
+                                    stroke-color: Theme.ink;
+                                }
+                                if root.active-device-form-factor == "hdmi": IconHdmi {
+                                    y: (parent.height - self.height) / 2;
+                                    stroke-color: Theme.ink;
+                                }
+                                if root.active-device-form-factor != "headphones" && root.active-device-form-factor != "hdmi": IconSpeaker {
+                                    y: (parent.height - self.height) / 2;
+                                    stroke-color: Theme.ink;
+                                }
+
+                                Text {
+                                    text: root.is-device-switching ? "Beralih..." : root.active-device-name;
+                                    color: Theme.ink;
+                                    font-size: Theme.text-sm;
+                                    font-weight: 600;
+                                    vertical-alignment: center;
+                                    horizontal-stretch: 1;
+                                    min-width: 0px;
+                                    overflow: elide;
+                                }
+
+                                IconChevronDown { y: (parent.height - self.height) / 2; }
+                            }
                         }
 
-                        HorizontalLayout {
-                            padding-left: 10px;
-                            padding-right: 10px;
-                            spacing: 8px;
-
-                            Rectangle {
-                                width: 8px;
-                                height: 8px;
+                        Rectangle {
+                            width: 34px;
+                            height: 34px;
+                            border-radius: Theme.radius-sm;
+                            background: thm-ta.has-hover ? Theme.bg-hover : Theme.bg-elevated;
+                            border-width: 1px;
+                            border-color: Theme.rule;
+                            thm-ta := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { root.toggle-theme(); }
+                            }
+                            if Theme.is-dark: IconThemeMoon {
+                                x: (parent.width - self.width) / 2;
                                 y: (parent.height - self.height) / 2;
-                                border-radius: 4px;
-                                background: root.is-device-switching ? Theme.accent : Theme.live;
                             }
-
-                            if root.active-device-form-factor == "headphones": IconHeadphones {
+                            if !Theme.is-dark: IconThemeSun {
+                                x: (parent.width - self.width) / 2;
                                 y: (parent.height - self.height) / 2;
-                                stroke-color: Theme.ink;
                             }
-                            if root.active-device-form-factor == "hdmi": IconHdmi {
-                                y: (parent.height - self.height) / 2;
-                                stroke-color: Theme.ink;
-                            }
-                            if root.active-device-form-factor != "headphones" && root.active-device-form-factor != "hdmi": IconSpeaker {
-                                y: (parent.height - self.height) / 2;
-                                stroke-color: Theme.ink;
-                            }
+                        }
 
-                            Text {
-                                text: root.is-device-switching ? "Beralih..." : root.active-device-name;
-                                color: Theme.ink;
-                                font-size: Theme.text-sm;
-                                font-weight: 500;
-                                vertical-alignment: center;
-                                horizontal-stretch: 1;
-                                min-width: 0px;
-                                overflow: elide;
+                        Rectangle {
+                            width: 34px;
+                            height: 34px;
+                            border-radius: Theme.radius-sm;
+                            background: root.show-settings-overlay ? Theme.accent-soft : (topset-ta.has-hover ? Theme.bg-hover : Theme.bg-elevated);
+                            border-width: 1px;
+                            border-color: root.show-settings-overlay ? Theme.accent : Theme.rule;
+                            topset-ta := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { root.show-settings-overlay = !root.show-settings-overlay; }
                             }
+                            IconSettings {
+                                x: (parent.width - self.width) / 2;
+                                y: (parent.height - self.height) / 2;
+                                stroke-color: root.show-settings-overlay ? Theme.accent : Theme.ink-secondary;
+                            }
+                        }
 
-                            IconChevronDown { y: (parent.height - self.height) / 2; }
+                        // Divider before window controls
+                        Rectangle {
+                            width: 1px;
+                            height: 20px;
+                            y: (parent.height - self.height) / 2;
+                            background: Theme.rule;
+                        }
+
+                        // Integrated Window Controls (Minimize / Maximize / Close)
+                        Rectangle {
+                            width: 30px;
+                            height: 30px;
+                            y: (parent.height - self.height) / 2;
+                            border-radius: Theme.radius-sm;
+                            background: wmin-ta.has-hover ? Theme.bg-hover : transparent;
+                            wmin-ta := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { root.window-minimize(); }
+                            }
+                            IconWinMinimize {
+                                x: (parent.width - self.width) / 2;
+                                y: (parent.height - self.height) / 2;
+                                stroke-color: wmin-ta.has-hover ? Theme.ink : Theme.ink-secondary;
+                            }
+                        }
+
+                        Rectangle {
+                            width: 30px;
+                            height: 30px;
+                            y: (parent.height - self.height) / 2;
+                            border-radius: Theme.radius-sm;
+                            background: wmax-ta.has-hover ? Theme.bg-hover : transparent;
+                            wmax-ta := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { root.window-toggle-maximize(); }
+                            }
+                            if !root.window-maximized: IconWinMaximize {
+                                x: (parent.width - self.width) / 2;
+                                y: (parent.height - self.height) / 2;
+                                stroke-color: wmax-ta.has-hover ? Theme.ink : Theme.ink-secondary;
+                            }
+                            if root.window-maximized: IconWinRestore {
+                                x: (parent.width - self.width) / 2;
+                                y: (parent.height - self.height) / 2;
+                                stroke-color: wmax-ta.has-hover ? Theme.ink : Theme.ink-secondary;
+                            }
+                        }
+
+                        Rectangle {
+                            width: 30px;
+                            height: 30px;
+                            y: (parent.height - self.height) / 2;
+                            border-radius: Theme.radius-sm;
+                            background: wcls-ta.has-hover ? Theme.danger-soft : transparent;
+                            border-width: wcls-ta.has-hover ? 1px : 0px;
+                            border-color: Theme.danger;
+                            wcls-ta := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { root.window-close(); }
+                            }
+                            IconClose {
+                                x: (parent.width - self.width) / 2;
+                                y: (parent.height - self.height) / 2;
+                                icon-size: 12px;
+                                stroke-color: wcls-ta.has-hover ? Theme.danger : Theme.ink-secondary;
+                            }
                         }
                     }
                 }
             }
 
-            // Optional Banners (Smart Paste / Stream Health)
+            // Optional Smart Paste & Stream Circuit Breaker Banners (flush strips)
             if root.smart-paste-url != "": Rectangle {
-                height: 38px;
+                height: 36px;
                 background: Theme.accent-soft;
-                border-radius: Theme.radius-md;
-                border-width: 1px;
-                border-color: Theme.accent;
                 clip: true;
+                Rectangle { y: parent.height - 1px; width: parent.width; height: 1px; background: Theme.accent; }
                 HorizontalLayout {
                     padding-left: Theme.space-md;
                     padding-right: Theme.space-md;
                     spacing: Theme.space-sm;
+                    Text {
+                        text: "SMART PASTE";
+                        color: Theme.accent;
+                        font-size: Theme.text-xs;
+                        font-weight: 700;
+                        vertical-alignment: center;
+                    }
                     Text {
                         text: "Tautan terdeteksi di clipboard: " + root.smart-paste-url;
                         color: Theme.ink;
@@ -973,9 +1044,9 @@ export component MainWindow inherits Window {
                         overflow: elide;
                     }
                     Rectangle {
-                        width: 84px; height: 26px; y: (parent.height - self.height) / 2;
+                        width: 84px; height: 24px; y: (parent.height - self.height) / 2;
                         border-radius: Theme.radius-sm;
-                        background: Theme.accent;
+                        background: sp-yes.has-hover ? Theme.accent-hover : Theme.accent;
                         sp-yes := TouchArea { mouse-cursor: pointer; clicked => { root.accept-smart-paste(); } }
                         Text {
                             x: 0px; y: 0px; width: parent.width; height: parent.height;
@@ -983,11 +1054,11 @@ export component MainWindow inherits Window {
                         }
                     }
                     Rectangle {
-                        width: 68px; height: 26px; y: (parent.height - self.height) / 2;
+                        width: 68px; height: 24px; y: (parent.height - self.height) / 2;
                         border-radius: Theme.radius-sm;
-                        background: Theme.bg-elevated;
+                        background: sp-no.has-hover ? Theme.bg-hover : Theme.bg-elevated;
                         border-width: 1px;
-                        border-color: Theme.rule;
+                        border-color: Theme.rule-strong;
                         sp-no := TouchArea { mouse-cursor: pointer; clicked => { root.dismiss-smart-paste(); } }
                         Text {
                             x: 0px; y: 0px; width: parent.width; height: parent.height;
@@ -998,17 +1069,15 @@ export component MainWindow inherits Window {
             }
 
             if root.stream-banner-text != "": Rectangle {
-                height: 38px;
+                height: 36px;
                 background: Theme.danger-soft;
-                border-radius: Theme.radius-md;
-                border-width: 1px;
-                border-color: Theme.danger;
                 clip: true;
+                Rectangle { y: parent.height - 1px; width: parent.width; height: 1px; background: Theme.danger; }
                 HorizontalLayout {
                     padding-left: Theme.space-md;
                     padding-right: Theme.space-md;
                     spacing: Theme.space-sm;
-                    IconWarning { y: (parent.height - self.height) / 2; }
+                    IconWarning { y: (parent.height - self.height) / 2; stroke-color: Theme.danger; }
                     Text {
                         text: root.stream-banner-text;
                         color: Theme.ink;
@@ -1019,74 +1088,56 @@ export component MainWindow inherits Window {
                         overflow: elide;
                     }
                     Rectangle {
-                        width: 116px; height: 26px; y: (parent.height - self.height) / 2;
+                        width: 116px; height: 24px; y: (parent.height - self.height) / 2;
                         border-radius: Theme.radius-sm;
-                        background: Theme.bg-surface;
+                        background: sb-ta.has-hover ? Theme.bg-hover : Theme.bg-surface;
                         border-width: 1px;
                         border-color: Theme.danger;
                         sb-ta := TouchArea { mouse-cursor: pointer; clicked => { root.update-ytdlp(); } }
                         Text {
                             x: 0px; y: 0px; width: parent.width; height: parent.height;
-                            text: "Perbarui yt-dlp"; color: Theme.ink; font-size: Theme.text-xs; horizontal-alignment: center; vertical-alignment: center;
+                            text: "Perbarui yt-dlp"; color: Theme.danger; font-size: Theme.text-xs; font-weight: 600; horizontal-alignment: center; vertical-alignment: center;
                         }
                     }
                 }
             }
 
-            // 2. THREE-COLUMN GLASS BODY
+            // 2. THREE-COLUMN FLUSH ARCHITECTURAL BODY
             HorizontalLayout {
                 vertical-stretch: 1;
-                spacing: 10px;
+                spacing: 0px;
 
-                // LEFT LIQUID GLASS RAIL (collapses under 820px width)
+                // LEFT INDEX RAIL (212px, collapses under 820px width)
                 if root.width >= 820px: Rectangle {
-                    width: 218px;
+                    width: 212px;
                     background: Theme.bg-rail;
-                    border-radius: Theme.radius-xl;
-                    border-width: 1px;
-                    border-color: Theme.rule-strong;
-                    drop-shadow-blur: 20px;
-                    drop-shadow-offset-y: 6px;
-                    drop-shadow-color: Theme.glass-shadow;
                     clip: true;
 
                     Rectangle {
-                        x: 0px;
+                        x: parent.width - 1px;
                         y: 0px;
-                        width: parent.width;
+                        width: 1px;
                         height: parent.height;
-                        background: @linear-gradient(145deg, Theme.glass-sheen-top 0%, Theme.glass-sheen-mid 40%, transparent 72%);
-                    }
-
-                    Rectangle {
-                        x: 18px;
-                        y: 0px;
-                        width: parent.width - 36px;
-                        height: 1px;
-                        background: Theme.glass-highlight;
-                    }
-
-                    Rectangle {
-                        x: 18px;
-                        y: parent.height - 1px;
-                        width: parent.width - 36px;
-                        height: 1px;
-                        background: Theme.glass-rim-bottom;
+                        background: Theme.rule;
                     }
 
                     VerticalLayout {
-                        padding: Theme.space-sm;
-                        spacing: Theme.space-md;
+                        padding-left: 10px;
+                        padding-right: 11px;
+                        padding-top: 14px;
+                        padding-bottom: 12px;
+                        spacing: 14px;
 
                         // Perpustakaan
                         VerticalLayout {
                             spacing: 2px;
                             Text {
-                                text: "Perpustakaan";
+                                text: "PERPUSTAKAAN";
                                 color: Theme.ink-muted;
-                                font-size: Theme.text-sm;
-                                font-weight: 600;
-                                height: 24px;
+                                font-size: Theme.text-xs;
+                                font-weight: 700;
+                                letter-spacing: 0.8px;
+                                height: 22px;
                                 vertical-alignment: center;
                                 overflow: elide;
                             }
@@ -1095,10 +1146,8 @@ export component MainWindow inherits Window {
                                 { idx: 1, label: "Lokal", count: root.count-local },
                                 { idx: 2, label: "Stream", count: root.count-stream },
                             ]: Rectangle {
-                                height: 34px;
-                                border-radius: Theme.radius-pill;
-                                border-width: (root.selected-playlist-id < 0 && root.selected-folder-path == "" && root.active-filter == item.idx) ? 1px : 0px;
-                                border-color: Theme.rule-strong;
+                                height: 32px;
+                                border-radius: Theme.radius-xs;
                                 background: (root.selected-playlist-id < 0 && root.selected-folder-path == "" && root.active-filter == item.idx)
                                     ? Theme.bg-elevated
                                     : (lib-ta.has-hover ? Theme.bg-hover : transparent);
@@ -1110,14 +1159,12 @@ export component MainWindow inherits Window {
                                 }
 
                                 HorizontalLayout {
-                                    padding-left: 10px;
+                                    padding-left: 0px;
                                     padding-right: 10px;
                                     spacing: 8px;
                                     Rectangle {
-                                        width: 6px;
-                                        height: 6px;
-                                        y: (parent.height - self.height) / 2;
-                                        border-radius: 3px;
+                                        width: 3px;
+                                        height: parent.height;
                                         background: (root.selected-playlist-id < 0 && root.selected-folder-path == "" && root.active-filter == item.idx)
                                             ? Theme.accent
                                             : transparent;
@@ -1125,7 +1172,7 @@ export component MainWindow inherits Window {
                                     Text {
                                         text: item.label;
                                         color: (root.selected-playlist-id < 0 && root.selected-folder-path == "" && root.active-filter == item.idx) ? Theme.ink : Theme.ink-secondary;
-                                        font-size: Theme.text-sm;
+                                        font-size: Theme.text-base;
                                         font-weight: (root.selected-playlist-id < 0 && root.selected-folder-path == "" && root.active-filter == item.idx) ? 600 : 400;
                                         vertical-alignment: center;
                                         horizontal-stretch: 1;
@@ -1134,36 +1181,37 @@ export component MainWindow inherits Window {
                                     }
                                     Text {
                                         text: item.count;
-                                        color: Theme.ink-muted;
+                                        color: (root.selected-playlist-id < 0 && root.selected-folder-path == "" && root.active-filter == item.idx) ? Theme.ink : Theme.ink-muted;
                                         font-size: Theme.text-xs;
+                                        font-weight: 500;
                                         vertical-alignment: center;
                                     }
                                 }
                             }
                         }
 
-                        // Folder & Subfolder (otomatis tampil saat folder punya subfolder)
+                        // Folder & Subfolder
+                        if root.folder-filters.length > 0: Rectangle { height: 1px; background: Theme.rule; }
                         if root.folder-filters.length > 0: VerticalLayout {
                             spacing: 4px;
                             Text {
-                                text: "Folder";
+                                text: "FOLDER";
                                 color: Theme.ink-muted;
-                                font-size: Theme.text-sm;
-                                font-weight: 600;
-                                height: 22px;
+                                font-size: Theme.text-xs;
+                                font-weight: 700;
+                                letter-spacing: 0.8px;
+                                height: 20px;
                                 vertical-alignment: center;
                                 overflow: elide;
                             }
                             fld-scroll := ScrollView {
-                                height: min(170px, root.folder-filters.length * 32px);
+                                height: min(160px, root.folder-filters.length * 30px);
                                 VerticalLayout {
                                     width: fld-scroll.visible-width;
                                     spacing: 2px;
                                     for fld in root.folder-filters: Rectangle {
-                                        height: 30px;
-                                        border-radius: Theme.radius-md;
-                                        border-width: (root.selected-playlist-id < 0 && root.selected-folder-path == fld.path) ? 1px : 0px;
-                                        border-color: Theme.rule;
+                                        height: 28px;
+                                        border-radius: Theme.radius-xs;
                                         background: (root.selected-playlist-id < 0 && root.selected-folder-path == fld.path)
                                             ? Theme.bg-elevated
                                             : (fld-item-ta.has-hover ? Theme.bg-hover : transparent);
@@ -1175,18 +1223,17 @@ export component MainWindow inherits Window {
                                         }
 
                                         HorizontalLayout {
-                                            padding-left: fld.is-subfolder ? 20px : 10px;
-                                            padding-right: 10px;
+                                            padding-left: 0px;
+                                            padding-right: 8px;
                                             spacing: 6px;
                                             Rectangle {
-                                                width: 6px;
-                                                height: 6px;
-                                                y: (parent.height - self.height) / 2;
-                                                border-radius: 3px;
+                                                width: 3px;
+                                                height: parent.height;
                                                 background: (root.selected-playlist-id < 0 && root.selected-folder-path == fld.path)
                                                     ? Theme.accent
                                                     : transparent;
                                             }
+                                            if fld.is-subfolder: Rectangle { width: 10px; }
                                             IconFolder {
                                                 y: (parent.height - self.height) / 2;
                                                 icon-size: 13px;
@@ -1218,27 +1265,30 @@ export component MainWindow inherits Window {
                             }
                         }
 
+                        Rectangle { height: 1px; background: Theme.rule; }
+
                         // Playlists
                         VerticalLayout {
                             vertical-stretch: 1;
                             spacing: 6px;
                             HorizontalLayout {
-                                height: 26px;
+                                height: 24px;
                                 spacing: 4px;
                                 Text {
-                                    text: "Playlist";
+                                    text: "PLAYLIST";
                                     color: Theme.ink-muted;
-                                    font-size: Theme.text-sm;
-                                    font-weight: 600;
+                                    font-size: Theme.text-xs;
+                                    font-weight: 700;
+                                    letter-spacing: 0.8px;
                                     vertical-alignment: center;
                                     horizontal-stretch: 1;
                                     min-width: 0px;
                                     overflow: elide;
                                 }
                                 Rectangle {
-                                    width: 48px; height: 22px;
+                                    width: 44px; height: 22px;
                                     y: (parent.height - self.height) / 2;
-                                    border-radius: Theme.radius-sm;
+                                    border-radius: Theme.radius-xs;
                                     background: imp-ta.has-hover ? Theme.bg-hover : transparent;
                                     imp-ta := TouchArea { mouse-cursor: pointer; clicked => { root.import-m3u(); } }
                                     Text {
@@ -1247,9 +1297,9 @@ export component MainWindow inherits Window {
                                     }
                                 }
                                 Rectangle {
-                                    width: 48px; height: 22px;
+                                    width: 46px; height: 22px;
                                     y: (parent.height - self.height) / 2;
-                                    border-radius: Theme.radius-sm;
+                                    border-radius: Theme.radius-xs;
                                     background: np-ta.has-hover ? Theme.bg-hover : transparent;
                                     np-ta := TouchArea { mouse-cursor: pointer; clicked => { root.show-new-playlist-bar = !root.show-new-playlist-bar; } }
                                     Text {
@@ -1304,10 +1354,8 @@ export component MainWindow inherits Window {
                                     width: pl-scroll.visible-width;
                                     spacing: 2px;
                                     for pl in root.playlists: Rectangle {
-                                        height: 32px;
-                                        border-radius: Theme.radius-pill;
-                                        border-width: root.selected-playlist-id == pl.id ? 1px : 0px;
-                                        border-color: Theme.rule-strong;
+                                        height: 30px;
+                                        border-radius: Theme.radius-xs;
                                         background: root.selected-playlist-id == pl.id
                                             ? Theme.bg-elevated
                                             : (pl-ta.has-hover ? Theme.bg-hover : transparent);
@@ -1319,9 +1367,14 @@ export component MainWindow inherits Window {
                                         }
 
                                         HorizontalLayout {
-                                            padding-left: 10px;
+                                            padding-left: 0px;
                                             padding-right: 8px;
-                                            spacing: 6px;
+                                            spacing: 8px;
+                                            Rectangle {
+                                                width: 3px;
+                                                height: parent.height;
+                                                background: root.selected-playlist-id == pl.id ? Theme.accent : transparent;
+                                            }
                                             Text {
                                                 text: pl.name;
                                                 color: root.selected-playlist-id == pl.id ? Theme.ink : Theme.ink-secondary;
@@ -1344,7 +1397,7 @@ export component MainWindow inherits Window {
                             }
                         }
 
-                        // Rail bottom actions
+                        // Rail bottom action
                         Rectangle { height: 1px; background: Theme.rule; }
                         HorizontalLayout {
                             spacing: 6px;
@@ -1352,199 +1405,166 @@ export component MainWindow inherits Window {
                                 height: 32px;
                                 horizontal-stretch: 1;
                                 min-width: 0px;
-                                border-radius: Theme.radius-pill;
+                                border-radius: Theme.radius-sm;
                                 background: fld-ta.has-hover ? Theme.bg-hover : Theme.bg-elevated;
                                 border-width: 1px;
-                                border-color: Theme.rule;
+                                border-color: Theme.rule-strong;
                                 clip: true;
                                 fld-ta := TouchArea { mouse-cursor: pointer; clicked => { root.add-folder(); } }
                                 HorizontalLayout {
                                     alignment: center;
                                     padding-left: 6px; padding-right: 6px; spacing: 6px;
                                     IconFolder { y: (parent.height - self.height) / 2; }
-                                    Text { text: "Folder"; color: Theme.ink-secondary; font-size: Theme.text-xs; vertical-alignment: center; overflow: elide; }
-                                }
-                            }
-                            Rectangle {
-                                height: 32px;
-                                horizontal-stretch: 1;
-                                min-width: 0px;
-                                border-radius: Theme.radius-pill;
-                                background: set-ta.has-hover ? Theme.bg-hover : Theme.bg-elevated;
-                                border-width: 1px;
-                                border-color: Theme.rule;
-                                clip: true;
-                                set-ta := TouchArea { mouse-cursor: pointer; clicked => { root.show-settings-overlay = true; } }
-                                HorizontalLayout {
-                                    alignment: center;
-                                    padding-left: 6px; padding-right: 6px; spacing: 6px;
-                                    IconSettings { y: (parent.height - self.height) / 2; }
-                                    Text { text: "Atur"; color: Theme.ink-secondary; font-size: Theme.text-xs; vertical-alignment: center; overflow: elide; }
+                                    Text { text: "+ Tambah Folder"; color: Theme.ink; font-size: Theme.text-xs; font-weight: 500; vertical-alignment: center; overflow: elide; }
                                 }
                             }
                         }
                     }
                 }
 
-                // CENTER LIQUID GLASS TRACK LEDGER
+                // CENTER TRACK LEDGER
                 Rectangle {
                     horizontal-stretch: 1;
                     min-width: 0px;
                     background: Theme.bg-surface;
-                    border-radius: Theme.radius-xl;
-                    border-width: 1px;
-                    border-color: Theme.rule-strong;
-                    drop-shadow-blur: 20px;
-                    drop-shadow-offset-y: 6px;
-                    drop-shadow-color: Theme.glass-shadow;
                     clip: true;
 
-                    Rectangle {
-                        x: 0px;
-                        y: 0px;
-                        width: parent.width;
-                        height: parent.height;
-                        background: @linear-gradient(135deg, Theme.glass-sheen-top 0%, Theme.glass-sheen-mid 32%, transparent 66%);
-                    }
-
-                    Rectangle {
-                        x: 20px;
-                        y: 0px;
-                        width: parent.width - 40px;
-                        height: 1px;
-                        background: Theme.glass-highlight;
-                    }
-
-                    Rectangle {
-                        x: 20px;
-                        y: parent.height - 1px;
-                        width: parent.width - 40px;
-                        height: 1px;
-                        background: Theme.glass-rim-bottom;
-                    }
-
                     VerticalLayout {
-                        padding: Theme.space-md;
-                        spacing: Theme.space-sm;
+                        padding: 0px;
+                        spacing: 0px;
 
-                        // Header row
-                        HorizontalLayout {
-                            spacing: Theme.space-sm;
-                            Text {
-                                text: root.view-title;
-                                color: Theme.ink;
-                                font-size: Theme.text-xl;
-                                font-weight: 600;
-                                vertical-alignment: center;
-                                horizontal-stretch: 1;
-                                min-width: 0px;
-                                overflow: elide;
-                            }
+                        // Ledger header row (62px)
+                        Rectangle {
+                            height: 62px;
+                            background: Theme.bg-surface;
+                            Rectangle { y: parent.height - 1px; width: parent.width; height: 1px; background: Theme.rule; }
+                            HorizontalLayout {
+                                padding-left: Theme.space-md;
+                                padding-right: Theme.space-md;
+                                spacing: Theme.space-sm;
 
-                            if root.selected-playlist-id >= 0: HorizontalLayout {
-                                spacing: 6px;
-                                Rectangle {
-                                    width: 64px; height: 28px; y: (parent.height - self.height) / 2;
-                                    border-radius: Theme.radius-sm;
-                                    background: expm-ta.has-hover ? Theme.bg-hover : Theme.bg-elevated;
-                                    border-width: 1px;
-                                    border-color: Theme.rule;
-                                    expm-ta := TouchArea { mouse-cursor: pointer; clicked => { root.export-m3u(root.selected-playlist-id); } }
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    min-width: 0px;
+                                    alignment: center;
+                                    spacing: 2px;
                                     Text {
-                                        x: 0px; y: 0px; width: parent.width; height: parent.height;
-                                        text: "Ekspor"; color: Theme.ink-secondary; font-size: Theme.text-xs; horizontal-alignment: center; vertical-alignment: center;
+                                        text: root.view-title;
+                                        color: Theme.ink;
+                                        font-size: Theme.text-xl;
+                                        font-weight: 600;
+                                        overflow: elide;
+                                    }
+                                    Text {
+                                        text: root.count-all + " trek · " + root.count-local + " lokal · " + root.count-stream + " stream";
+                                        color: Theme.ink-muted;
+                                        font-size: Theme.text-xs;
+                                        overflow: elide;
                                     }
                                 }
-                                Rectangle {
-                                    width: 60px; height: 28px; y: (parent.height - self.height) / 2;
-                                    border-radius: Theme.radius-sm;
-                                    background: delp-ta.has-hover ? Theme.danger-soft : Theme.bg-elevated;
-                                    border-width: 1px;
-                                    border-color: Theme.rule;
-                                    delp-ta := TouchArea { mouse-cursor: pointer; clicked => { root.delete-playlist(root.selected-playlist-id); } }
-                                    Text {
-                                        x: 0px; y: 0px; width: parent.width; height: parent.height;
-                                        text: "Hapus"; color: Theme.danger; font-size: Theme.text-xs; horizontal-alignment: center; vertical-alignment: center;
-                                    }
-                                }
-                            }
 
-                            // Filter tabs (segmented liquid glass capsule)
-                            Rectangle {
-                                height: 34px;
-                                y: (parent.height - self.height) / 2;
-                                background: Theme.bg-capsule;
-                                border-radius: Theme.radius-pill;
-                                border-width: 1px;
-                                border-color: Theme.rule;
-                                clip: true;
-
-                                HorizontalLayout {
-                                    padding: 3px;
-                                    spacing: 3px;
-                                    for f in [
-                                        { idx: 0, label: "Semua" },
-                                        { idx: 1, label: "Lokal" },
-                                        { idx: 2, label: "Stream" },
-                                    ]: Rectangle {
-                                        width: 58px;
-                                        height: 26px;
-                                        border-radius: Theme.radius-pill;
-                                        border-width: (root.selected-folder-path == "" && root.active-filter == f.idx) ? 1px : 0px;
-                                        border-color: Theme.accent;
-                                        background: (root.selected-folder-path == "" && root.active-filter == f.idx) ? Theme.accent : (ft-ta.has-hover ? Theme.bg-hover : transparent);
-                                        ft-ta := TouchArea {
-                                            mouse-cursor: pointer;
-                                            clicked => { root.filter-selected(f.idx); }
-                                        }
+                                if root.selected-playlist-id >= 0: HorizontalLayout {
+                                    spacing: 6px;
+                                    Rectangle {
+                                        width: 68px; height: 30px; y: (parent.height - self.height) / 2;
+                                        border-radius: Theme.radius-sm;
+                                        background: expm-ta.has-hover ? Theme.bg-hover : Theme.bg-elevated;
+                                        border-width: 1px;
+                                        border-color: Theme.rule-strong;
+                                        expm-ta := TouchArea { mouse-cursor: pointer; clicked => { root.export-m3u(root.selected-playlist-id); } }
                                         Text {
-                                            x: 0px;
-                                            y: 0px;
-                                            width: parent.width;
-                                            height: parent.height;
-                                            text: f.label;
-                                            color: (root.selected-folder-path == "" && root.active-filter == f.idx) ? Theme.accent-ink : Theme.ink-secondary;
-                                            font-size: Theme.text-xs;
-                                            font-weight: (root.selected-folder-path == "" && root.active-filter == f.idx) ? 600 : 400;
-                                            horizontal-alignment: center;
-                                            vertical-alignment: center;
+                                            x: 0px; y: 0px; width: parent.width; height: parent.height;
+                                            text: "Ekspor"; color: Theme.ink; font-size: Theme.text-xs; font-weight: 500; horizontal-alignment: center; vertical-alignment: center;
+                                        }
+                                    }
+                                    Rectangle {
+                                        width: 62px; height: 30px; y: (parent.height - self.height) / 2;
+                                        border-radius: Theme.radius-sm;
+                                        background: delp-ta.has-hover ? Theme.danger-soft : Theme.bg-elevated;
+                                        border-width: 1px;
+                                        border-color: Theme.danger;
+                                        delp-ta := TouchArea { mouse-cursor: pointer; clicked => { root.delete-playlist(root.selected-playlist-id); } }
+                                        Text {
+                                            x: 0px; y: 0px; width: parent.width; height: parent.height;
+                                            text: "Hapus"; color: Theme.danger; font-size: Theme.text-xs; font-weight: 600; horizontal-alignment: center; vertical-alignment: center;
+                                        }
+                                    }
+                                }
+
+                                // Segmented rectangular filter tray
+                                Rectangle {
+                                    height: 30px;
+                                    y: (parent.height - self.height) / 2;
+                                    background: Theme.bg-input;
+                                    border-radius: Theme.radius-sm;
+                                    border-width: 1px;
+                                    border-color: Theme.rule;
+                                    clip: true;
+
+                                    HorizontalLayout {
+                                        padding: 3px;
+                                        spacing: 2px;
+                                        for f in [
+                                            { idx: 0, label: "Semua" },
+                                            { idx: 1, label: "Lokal" },
+                                            { idx: 2, label: "Stream" },
+                                        ]: Rectangle {
+                                            width: 58px;
+                                            height: 24px;
+                                            border-radius: Theme.radius-xs;
+                                            background: (root.selected-folder-path == "" && root.active-filter == f.idx) ? Theme.accent : (ft-ta.has-hover ? Theme.bg-hover : transparent);
+                                            ft-ta := TouchArea {
+                                                mouse-cursor: pointer;
+                                                clicked => { root.filter-selected(f.idx); }
+                                            }
+                                            Text {
+                                                x: 0px; y: 0px; width: parent.width; height: parent.height;
+                                                text: f.label;
+                                                color: (root.selected-folder-path == "" && root.active-filter == f.idx) ? Theme.accent-ink : Theme.ink-secondary;
+                                                font-size: Theme.text-xs;
+                                                font-weight: (root.selected-folder-path == "" && root.active-filter == f.idx) ? 600 : 500;
+                                                horizontal-alignment: center;
+                                                vertical-alignment: center;
+                                            }
                                         }
                                     }
                                 }
                             }
                         }
 
-                        // Table header
+                        // Table column header
                         Rectangle {
                             height: 30px;
+                            background: Theme.bg-rail;
                             clip: true;
                             Rectangle { y: parent.height - 1px; height: 1px; width: parent.width; background: Theme.rule; }
                             HorizontalLayout {
-                                padding-left: 10px;
-                                padding-right: 10px;
+                                padding-left: 12px;
+                                padding-right: 14px;
                                 spacing: 10px;
-                                Text { text: "#"; width: 28px; color: Theme.ink-muted; font-size: Theme.text-xs; vertical-alignment: center; }
-                                Text { text: "Judul & Artis"; horizontal-stretch: 2; min-width: 0px; color: Theme.ink-muted; font-size: Theme.text-xs; vertical-alignment: center; overflow: elide; }
-                                if root.width >= 980px: Text { text: "Album"; horizontal-stretch: 1; min-width: 0px; color: Theme.ink-muted; font-size: Theme.text-xs; vertical-alignment: center; overflow: elide; }
-                                Text { text: "Sumber"; width: 52px; color: Theme.ink-muted; font-size: Theme.text-xs; vertical-alignment: center; }
-                                Text { text: "Durasi"; width: 48px; color: Theme.ink-muted; font-size: Theme.text-xs; horizontal-alignment: right; vertical-alignment: center; }
-                                Text { text: "Aksi"; width: 86px; color: Theme.ink-muted; font-size: Theme.text-xs; horizontal-alignment: right; vertical-alignment: center; }
+                                Text { text: "#"; width: 26px; color: Theme.ink-muted; font-size: Theme.text-xs; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+                                Text { text: "JUDUL & ARTIS"; horizontal-stretch: 2; min-width: 0px; color: Theme.ink-muted; font-size: Theme.text-xs; font-weight: 700; vertical-alignment: center; overflow: elide; }
+                                if root.width >= 980px: Text { text: "ALBUM"; horizontal-stretch: 1; min-width: 0px; color: Theme.ink-muted; font-size: Theme.text-xs; font-weight: 700; vertical-alignment: center; overflow: elide; }
+                                Text { text: "SUMBER"; width: 48px; color: Theme.ink-muted; font-size: Theme.text-xs; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+                                Text { text: "DURASI"; width: 48px; color: Theme.ink-muted; font-size: Theme.text-xs; font-weight: 700; horizontal-alignment: right; vertical-alignment: center; }
+                                Text { text: "AKSI"; width: 92px; color: Theme.ink-muted; font-size: Theme.text-xs; font-weight: 700; horizontal-alignment: right; vertical-alignment: center; }
                             }
                         }
 
-                        // Empty state
+                        // Empty / Scanning state
                         if root.tracks.length == 0: Rectangle {
                             vertical-stretch: 1;
-                            background: Theme.bg-input;
-                            border-radius: Theme.radius-lg;
-                            border-width: 1px;
-                            border-color: Theme.rule;
+                            background: Theme.bg-surface;
                             clip: true;
 
                             VerticalLayout {
                                 padding: Theme.space-lg;
                                 alignment: center;
                                 spacing: Theme.space-sm;
+                                HorizontalLayout {
+                                    alignment: center;
+                                    OplosLogoMark { size: 32px; }
+                                }
                                 Text {
                                     text: root.is-scanning ? "Memindai folder musik..." : "Daftar lagu masih kosong";
                                     color: Theme.ink;
@@ -1554,17 +1574,19 @@ export component MainWindow inherits Window {
                                     wrap: word-wrap;
                                 }
                                 Text {
-                                    text: "Tambahkan folder musik lokal atau tempel tautan YouTube/SoundCloud di bar atas.";
+                                    text: root.is-scanning
+                                        ? "Membaca metadata audio dan daftar lagu lokal Anda."
+                                        : "Tambahkan folder musik lokal atau tempel tautan YouTube / SoundCloud di bilah atas.";
                                     color: Theme.ink-muted;
                                     font-size: Theme.text-sm;
                                     horizontal-alignment: center;
                                     wrap: word-wrap;
                                 }
-                                HorizontalLayout {
+                                if !root.is-scanning: HorizontalLayout {
                                     alignment: center;
                                     Rectangle {
-                                        width: 156px; height: 34px;
-                                        border-radius: Theme.radius-md;
+                                        width: 164px; height: 34px;
+                                        border-radius: Theme.radius-sm;
                                         background: empty-ta.has-hover ? Theme.accent-hover : Theme.accent;
                                         empty-ta := TouchArea { mouse-cursor: pointer; clicked => { root.add-folder(); } }
                                         Text {
@@ -1580,15 +1602,14 @@ export component MainWindow inherits Window {
                         if root.tracks.length > 0: ListView {
                             vertical-stretch: 1;
                             for row in root.tracks: Rectangle {
-                                height: 46px;
-                                border-radius: Theme.radius-sm;
+                                height: 44px;
                                 background: row.is-playing ? Theme.accent-soft
                                     : (row-ta.has-hover ? Theme.bg-hover
                                     : (mod(row.index, 2) == 0 ? Theme.bg-row-alt : transparent));
-                                opacity: row.is-unavailable ? 0.65 : 1.0;
+                                opacity: row.is-unavailable ? 0.72 : 1.0;
                                 clip: true;
 
-                                Rectangle { y: parent.height - 1px; height: 1px; width: parent.width; background: Theme.rule; opacity: 0.35; }
+                                Rectangle { y: parent.height - 1px; height: 1px; width: parent.width; background: Theme.rule; }
 
                                 row-ta := TouchArea {
                                     mouse-cursor: pointer;
@@ -1609,16 +1630,17 @@ export component MainWindow inherits Window {
                                 }
 
                                 HorizontalLayout {
-                                    padding-left: 10px;
-                                    padding-right: 10px;
+                                    padding-left: 12px;
+                                    padding-right: 14px;
                                     spacing: 10px;
 
                                     Text {
-                                        text: row.is-playing ? (root.is-buffering ? "…" : "▶") : row.index;
-                                        width: 28px;
-                                        color: row.is-playing ? Theme.accent : Theme.ink-muted;
+                                        text: row.is-playing ? (root.is-buffering ? "…" : "▶") : (row.is-unavailable ? "!" : row.index);
+                                        width: 26px;
+                                        color: row.is-playing ? Theme.accent : (row.is-unavailable ? Theme.warn : Theme.ink-muted);
                                         font-size: Theme.text-sm;
-                                        font-weight: row.is-playing ? 700 : 400;
+                                        font-weight: (row.is-playing || row.is-unavailable) ? 700 : 500;
+                                        horizontal-alignment: center;
                                         vertical-alignment: center;
                                         overflow: elide;
                                     }
@@ -1632,7 +1654,7 @@ export component MainWindow inherits Window {
                                             if row.is-unavailable: IconWarning { y: (parent.height - self.height) / 2; }
                                             Text {
                                                 text: row.title;
-                                                color: row.is-playing ? Theme.accent : Theme.ink;
+                                                color: row.is-playing ? Theme.accent : (row.is-unavailable ? Theme.ink-muted : Theme.ink);
                                                 font-size: Theme.text-base;
                                                 font-weight: row.is-playing ? 600 : 500;
                                                 overflow: elide;
@@ -1649,7 +1671,7 @@ export component MainWindow inherits Window {
                                     }
 
                                     if root.width >= 980px: Text {
-                                        text: row.album;
+                                        text: row.album != "" ? row.album : "-";
                                         horizontal-stretch: 1;
                                         min-width: 0px;
                                         color: Theme.ink-secondary;
@@ -1658,8 +1680,8 @@ export component MainWindow inherits Window {
                                         overflow: elide;
                                     }
 
-                                    Box := Rectangle {
-                                        width: 52px;
+                                    Rectangle {
+                                        width: 48px;
                                         SourceChip {
                                             label: row.chip;
                                             is-stream: row.is-stream;
@@ -1677,26 +1699,26 @@ export component MainWindow inherits Window {
                                         vertical-alignment: center;
                                     }
 
-                                    // Quick row actions
+                                    // Quick row actions (92px avoids clipping)
                                     HorizontalLayout {
-                                        width: 86px;
+                                        width: 92px;
                                         spacing: 4px;
                                         alignment: end;
                                         if row.is-unavailable: Rectangle {
-                                            width: 44px; height: 24px; y: (parent.height - self.height) / 2;
+                                            width: 48px; height: 24px; y: (parent.height - self.height) / 2;
                                             border-radius: Theme.radius-sm;
-                                            background: Theme.bg-elevated;
+                                            background: rc-ta.has-hover ? Theme.bg-hover : Theme.bg-elevated;
                                             border-width: 1px;
                                             border-color: Theme.rule-strong;
                                             rc-ta := TouchArea { mouse-cursor: pointer; clicked => { root.recheck-track(row.id); } }
                                             Text {
                                                 x: 0px; y: 0px; width: parent.width; height: parent.height;
-                                                text: "Cek"; color: Theme.ink; font-size: Theme.text-xs; horizontal-alignment: center; vertical-alignment: center;
+                                                text: "Cek"; color: Theme.ink; font-size: Theme.text-xs; font-weight: 500; horizontal-alignment: center; vertical-alignment: center;
                                             }
                                         }
                                         if !row.is-unavailable: Rectangle {
-                                            width: 26px; height: 24px; y: (parent.height - self.height) / 2;
-                                            border-radius: Theme.radius-sm;
+                                            width: 28px; height: 24px; y: (parent.height - self.height) / 2;
+                                            border-radius: Theme.radius-xs;
                                             background: qn-ta.has-hover ? Theme.bg-elevated : transparent;
                                             qn-ta := TouchArea { mouse-cursor: pointer; clicked => { root.play-next-track(row.id); } }
                                             Text {
@@ -1705,23 +1727,23 @@ export component MainWindow inherits Window {
                                             }
                                         }
                                         if !row.is-unavailable: Rectangle {
-                                            width: 26px; height: 24px; y: (parent.height - self.height) / 2;
-                                            border-radius: Theme.radius-sm;
+                                            width: 28px; height: 24px; y: (parent.height - self.height) / 2;
+                                            border-radius: Theme.radius-xs;
                                             background: qa-ta.has-hover ? Theme.bg-elevated : transparent;
                                             qa-ta := TouchArea { mouse-cursor: pointer; clicked => { root.add-to-queue(row.id); } }
                                             Text {
                                                 x: 0px; y: 0px; width: parent.width; height: parent.height;
-                                                text: "+Q"; color: Theme.ink-secondary; font-size: Theme.text-xs; horizontal-alignment: center; vertical-alignment: center;
+                                                text: "+Q"; color: Theme.ink-muted; font-size: Theme.text-xs; font-weight: 600; horizontal-alignment: center; vertical-alignment: center;
                                             }
                                         }
                                         if !row.is-unavailable && root.playlists.length > 0: Rectangle {
-                                            width: 26px; height: 24px; y: (parent.height - self.height) / 2;
-                                            border-radius: Theme.radius-sm;
+                                            width: 28px; height: 24px; y: (parent.height - self.height) / 2;
+                                            border-radius: Theme.radius-xs;
                                             background: qp-ta.has-hover ? Theme.bg-elevated : transparent;
                                             qp-ta := TouchArea { mouse-cursor: pointer; clicked => { root.add-to-active-playlist(row.id); } }
                                             Text {
                                                 x: 0px; y: 0px; width: parent.width; height: parent.height;
-                                                text: "+P"; color: Theme.accent; font-size: Theme.text-xs; horizontal-alignment: center; vertical-alignment: center;
+                                                text: "+P"; color: Theme.accent; font-size: Theme.text-xs; font-weight: 600; horizontal-alignment: center; vertical-alignment: center;
                                             }
                                         }
                                     }
@@ -1731,142 +1753,127 @@ export component MainWindow inherits Window {
                     }
                 }
 
-                // RIGHT LIQUID GLASS PANEL: LIBRETTO / ANTREAN / INFO TEKNIS
+                // RIGHT CUE & TELEMETRY COLUMN: LIBRETTO / ANTREAN / TEKNIS
                 if root.right-panel-visible && root.width >= 760px: Rectangle {
-                    width: 316px;
+                    width: root.width >= 980px ? 332px : 268px;
                     background: Theme.bg-rail;
-                    border-radius: Theme.radius-xl;
-                    border-width: 1px;
-                    border-color: Theme.rule-strong;
-                    drop-shadow-blur: 20px;
-                    drop-shadow-offset-y: 6px;
-                    drop-shadow-color: Theme.glass-shadow;
                     clip: true;
 
                     Rectangle {
                         x: 0px;
                         y: 0px;
-                        width: parent.width;
+                        width: 1px;
                         height: parent.height;
-                        background: @linear-gradient(145deg, Theme.glass-sheen-top 0%, Theme.glass-sheen-mid 40%, transparent 72%);
-                    }
-
-                    Rectangle {
-                        x: 18px;
-                        y: 0px;
-                        width: parent.width - 36px;
-                        height: 1px;
-                        background: Theme.glass-highlight;
-                    }
-
-                    Rectangle {
-                        x: 18px;
-                        y: parent.height - 1px;
-                        width: parent.width - 36px;
-                        height: 1px;
-                        background: Theme.glass-rim-bottom;
+                        background: Theme.rule;
                     }
 
                     VerticalLayout {
-                        padding: Theme.space-md;
-                        spacing: Theme.space-sm;
+                        padding: 0px;
+                        spacing: 0px;
 
-                        // Panel tabs (segmented liquid glass capsule)
+                        // Now Playing Deck Strip
                         Rectangle {
-                            height: 36px;
-                            background: Theme.bg-capsule;
-                            border-radius: Theme.radius-pill;
-                            border-width: 1px;
-                            border-color: Theme.rule;
-                            clip: true;
-
+                            background: Theme.bg-surface;
+                            height: 92px;
+                            Rectangle { y: parent.height - 1px; width: parent.width; height: 1px; background: Theme.rule; }
                             HorizontalLayout {
-                                padding: 3px;
-                                spacing: 3px;
-                                for rt in [
-                                    { idx: 0, label: "Libretto" },
-                                    { idx: 1, label: "Antrean (" + root.queue-items.length + ")" },
-                                    { idx: 2, label: "Info" },
-                                ]: Rectangle {
-                                    height: 28px;
+                                padding: 14px;
+                                spacing: 12px;
+
+                                Rectangle {
+                                    width: 64px;
+                                    height: 64px;
+                                    border-radius: Theme.radius-sm;
+                                    background: Theme.bg-elevated;
+                                    border-width: 1px;
+                                    border-color: Theme.rule-strong;
+                                    clip: true;
+                                    if root.has-cover: Image {
+                                        x: 0px; y: 0px;
+                                        source: root.current-cover;
+                                        width: 64px; height: 64px;
+                                        image-fit: cover;
+                                    }
+                                    if !root.has-cover: OplosLogoMark {
+                                        size: 30px;
+                                        x: (parent.width - self.width) / 2;
+                                        y: (parent.height - self.height) / 2;
+                                    }
+                                }
+
+                                VerticalLayout {
                                     horizontal-stretch: 1;
                                     min-width: 0px;
-                                    border-radius: Theme.radius-pill;
-                                    border-width: root.right-tab == rt.idx ? 1px : 0px;
-                                    border-color: Theme.rule-strong;
-                                    background: root.right-tab == rt.idx ? Theme.bg-elevated : (rtt-ta.has-hover ? Theme.bg-hover : transparent);
-                                    clip: true;
-                                    rtt-ta := TouchArea {
-                                        mouse-cursor: pointer;
-                                        clicked => { root.right-tab = rt.idx; }
+                                    alignment: center;
+                                    spacing: 2px;
+                                    Text {
+                                        text: root.current-title;
+                                        color: Theme.ink;
+                                        font-size: Theme.text-base;
+                                        font-weight: 700;
+                                        overflow: elide;
                                     }
                                     Text {
-                                        x: 4px;
-                                        y: 0px;
-                                        width: parent.width - 8px;
-                                        height: parent.height;
-                                        text: rt.label;
-                                        color: root.right-tab == rt.idx ? Theme.accent : Theme.ink-secondary;
-                                        font-size: Theme.text-xs;
-                                        font-weight: root.right-tab == rt.idx ? 600 : 400;
-                                        horizontal-alignment: center;
-                                        vertical-alignment: center;
+                                        text: root.current-artist;
+                                        color: Theme.ink-secondary;
+                                        font-size: Theme.text-sm;
                                         overflow: elide;
+                                    }
+                                    if root.visualizer-enabled: Rectangle {
+                                        height: 16px;
+                                        clip: true;
+                                        Image {
+                                            x: 0px; y: 0px;
+                                            width: parent.width;
+                                            height: parent.height;
+                                            source: root.vis-wave;
+                                            image-fit: fill;
+                                            opacity: clamp(0.42 + root.vis-energy * 0.55, 0.0, 1.0);
+                                        }
                                     }
                                 }
                             }
                         }
 
-                        // Now playing header card
+                        // Underline Tab Bar
                         Rectangle {
-                            height: 76px;
-                            background: Theme.bg-input;
-                            border-radius: Theme.radius-md;
-                            border-width: 1px;
-                            border-color: Theme.rule;
-                            clip: true;
+                            height: 36px;
+                            background: Theme.bg-rail;
+                            Rectangle { y: parent.height - 1px; width: parent.width; height: 1px; background: Theme.rule; }
 
                             HorizontalLayout {
-                                padding: 10px;
-                                spacing: 10px;
-                                Rectangle {
-                                    width: 56px;
-                                    height: 56px;
-                                    border-radius: Theme.radius-sm;
-                                    background: Theme.bg-elevated;
-                                    border-width: 1px;
-                                    border-color: Theme.rule;
-                                    clip: true;
-                                    if root.has-cover: Image {
-                                        x: 0px;
-                                        y: 0px;
-                                        source: root.current-cover;
-                                        width: 56px;
-                                        height: 56px;
-                                        image-fit: cover;
-                                    }
-                                    if !root.has-cover: OplosLogoMark {
-                                        size: 28px;
-                                        x: (parent.width - self.width) / 2;
-                                        y: (parent.height - self.height) / 2;
-                                    }
-                                }
-                                VerticalLayout {
+                                padding-left: 12px;
+                                padding-right: 12px;
+                                spacing: 12px;
+                                for rt in [
+                                    { idx: 0, label: "Libretto" },
+                                    { idx: 1, label: "Antrean (" + root.queue-items.length + ")" },
+                                    { idx: 2, label: "Teknis" },
+                                ]: Rectangle {
                                     horizontal-stretch: 1;
                                     min-width: 0px;
-                                    alignment: center;
-                                    Text {
-                                        text: root.current-title;
-                                        color: Theme.ink;
-                                        font-size: Theme.text-base;
-                                        font-weight: 600;
-                                        overflow: elide;
+                                    height: 36px;
+                                    background: rtt-ta.has-hover && root.right-tab != rt.idx ? Theme.bg-hover : transparent;
+                                    rtt-ta := TouchArea {
+                                        mouse-cursor: pointer;
+                                        clicked => { root.right-tab = rt.idx; }
                                     }
                                     Text {
-                                        text: root.current-artist;
-                                        color: Theme.ink-muted;
-                                        font-size: Theme.text-xs;
+                                        x: 2px; y: 0px; width: parent.width - 4px; height: parent.height;
+                                        text: rt.label;
+                                        color: root.right-tab == rt.idx ? Theme.ink : Theme.ink-muted;
+                                        font-size: Theme.text-sm;
+                                        font-weight: root.right-tab == rt.idx ? 700 : 500;
+                                        horizontal-alignment: center;
+                                        vertical-alignment: center;
                                         overflow: elide;
+                                    }
+                                    if root.right-tab == rt.idx: Rectangle {
+                                        x: 0px;
+                                        y: parent.height - 2px;
+                                        width: parent.width;
+                                        height: 2px;
+                                        background: Theme.accent;
                                     }
                                 }
                             }
@@ -1875,6 +1882,7 @@ export component MainWindow inherits Window {
                         // TAB 0: LIBRETTO (LYRICS)
                         if root.right-tab == 0: VerticalLayout {
                             vertical-stretch: 1;
+                            padding: 14px;
                             spacing: Theme.space-xs;
 
                             if root.lyrics-lines.length == 0: Rectangle {
@@ -1898,11 +1906,11 @@ export component MainWindow inherits Window {
                                             border-radius: Theme.radius-sm;
                                             background: fl-ta.has-hover ? Theme.bg-hover : Theme.bg-elevated;
                                             border-width: 1px;
-                                            border-color: Theme.rule;
+                                            border-color: Theme.rule-strong;
                                             fl-ta := TouchArea { mouse-cursor: pointer; clicked => { root.fetch-lyrics-manual(); } }
                                             Text {
                                                 x: 0px; y: 0px; width: parent.width; height: parent.height;
-                                                text: "Cari Lirik"; color: Theme.ink; font-size: Theme.text-xs; horizontal-alignment: center; vertical-alignment: center;
+                                                text: "Cari Lirik"; color: Theme.ink; font-size: Theme.text-xs; font-weight: 500; horizontal-alignment: center; vertical-alignment: center;
                                             }
                                         }
                                     }
@@ -1913,9 +1921,7 @@ export component MainWindow inherits Window {
                                 vertical-stretch: 1;
                                 for line in root.lyrics-lines: Rectangle {
                                     min-height: line.text == "" ? 16px : 34px;
-                                    border-radius: Theme.radius-sm;
-                                    border-width: line.is-active ? 1px : 0px;
-                                    border-color: line.is-active ? Theme.rule : transparent;
+                                    border-radius: Theme.radius-xs;
                                     background: line.is-active ? Theme.accent-soft : (lt-ta.has-hover ? Theme.bg-hover : transparent);
                                     clip: true;
 
@@ -1928,6 +1934,11 @@ export component MainWindow inherits Window {
                                         }
                                     }
 
+                                    if line.is-active: Rectangle {
+                                        x: 0px; y: 0px; width: 3px; height: parent.height;
+                                        background: Theme.accent;
+                                    }
+
                                     VerticalLayout {
                                         padding-left: 10px;
                                         padding-right: 10px;
@@ -1935,9 +1946,9 @@ export component MainWindow inherits Window {
                                         padding-bottom: 6px;
                                         Text {
                                             text: line.text;
-                                            color: line.is-active ? Theme.accent : Theme.ink-secondary;
-                                            font-size: line.is-active ? Theme.text-md : Theme.text-sm;
-                                            font-weight: line.is-active ? 600 : 400;
+                                            color: line.is-active ? Theme.ink : Theme.ink-secondary;
+                                            font-size: line.is-active ? Theme.text-base : Theme.text-sm;
+                                            font-weight: line.is-active ? 700 : 400;
                                             wrap: word-wrap;
                                         }
                                     }
@@ -1945,9 +1956,10 @@ export component MainWindow inherits Window {
                             }
 
                             // Lyrics status + offset controls
+                            Rectangle { height: 1px; background: Theme.rule; }
                             HorizontalLayout {
                                 height: 28px;
-                                spacing: 4px;
+                                spacing: 6px;
                                 Text {
                                     text: root.lyrics-status;
                                     color: Theme.ink-muted;
@@ -1959,10 +1971,10 @@ export component MainWindow inherits Window {
                                 }
                                 Rectangle {
                                     width: 26px; height: 24px; y: (parent.height - self.height) / 2;
-                                    border-radius: Theme.radius-sm;
+                                    border-radius: Theme.radius-xs;
                                     background: om-ta.has-hover ? Theme.bg-hover : Theme.bg-elevated;
                                     border-width: 1px;
-                                    border-color: Theme.rule;
+                                    border-color: Theme.rule-strong;
                                     om-ta := TouchArea { mouse-cursor: pointer; clicked => { root.adjust-lyrics-offset(-200); } }
                                     Text {
                                         x: 0px; y: 0px; width: parent.width; height: parent.height;
@@ -1973,14 +1985,15 @@ export component MainWindow inherits Window {
                                     text: (root.lyrics-offset-ms >= 0 ? "+" : "") + root.lyrics-offset-ms + "ms";
                                     color: Theme.ink-secondary;
                                     font-size: Theme.text-xs;
+                                    font-weight: 600;
                                     vertical-alignment: center;
                                 }
                                 Rectangle {
                                     width: 26px; height: 24px; y: (parent.height - self.height) / 2;
-                                    border-radius: Theme.radius-sm;
+                                    border-radius: Theme.radius-xs;
                                     background: op-ta.has-hover ? Theme.bg-hover : Theme.bg-elevated;
                                     border-width: 1px;
-                                    border-color: Theme.rule;
+                                    border-color: Theme.rule-strong;
                                     op-ta := TouchArea { mouse-cursor: pointer; clicked => { root.adjust-lyrics-offset(200); } }
                                     Text {
                                         x: 0px; y: 0px; width: parent.width; height: parent.height;
@@ -1993,13 +2006,15 @@ export component MainWindow inherits Window {
                         // TAB 1: ANTREAN (QUEUE)
                         if root.right-tab == 1: VerticalLayout {
                             vertical-stretch: 1;
+                            padding: 14px;
                             spacing: Theme.space-xs;
                             HorizontalLayout {
                                 height: 24px;
                                 Text {
-                                    text: "Berikutnya di antrean";
+                                    text: "BERIKUTNYA DI ANTREAN";
                                     color: Theme.ink-muted;
                                     font-size: Theme.text-xs;
+                                    font-weight: 700;
                                     vertical-alignment: center;
                                     horizontal-stretch: 1;
                                     min-width: 0px;
@@ -2007,31 +2022,31 @@ export component MainWindow inherits Window {
                                 }
                                 if root.queue-items.length > 0: Rectangle {
                                     width: 72px; height: 22px;
-                                    border-radius: Theme.radius-sm;
+                                    border-radius: Theme.radius-xs;
                                     background: cq-ta.has-hover ? Theme.danger-soft : transparent;
                                     cq-ta := TouchArea { mouse-cursor: pointer; clicked => { root.clear-queue(); } }
                                     Text {
                                         x: 0px; y: 0px; width: parent.width; height: parent.height;
-                                        text: "Kosongkan"; color: Theme.danger; font-size: Theme.text-xs; horizontal-alignment: center; vertical-alignment: center;
+                                        text: "Kosongkan"; color: Theme.danger; font-size: Theme.text-xs; font-weight: 600; horizontal-alignment: center; vertical-alignment: center;
                                     }
                                 }
                             }
                             ListView {
                                 vertical-stretch: 1;
                                 for q in root.queue-items: Rectangle {
-                                    height: 42px;
+                                    height: 46px;
                                     border-radius: Theme.radius-sm;
-                                    border-width: q.is-current ? 1px : 0px;
-                                    border-color: q.is-current ? Theme.rule : transparent;
-                                    background: q.is-current ? Theme.accent-soft : (qi-ta.has-hover ? Theme.bg-hover : transparent);
+                                    border-width: 1px;
+                                    border-color: q.is-current ? Theme.accent : Theme.rule;
+                                    background: q.is-current ? Theme.accent-soft : (qi-ta.has-hover ? Theme.bg-hover : Theme.bg-elevated);
                                     clip: true;
                                     qi-ta := TouchArea {
                                         mouse-cursor: pointer;
                                         clicked => { root.play-queue-index(q.index); }
                                     }
                                     HorizontalLayout {
-                                        padding-left: 8px;
-                                        padding-right: 6px;
+                                        padding-left: 10px;
+                                        padding-right: 8px;
                                         spacing: 6px;
                                         VerticalLayout {
                                             horizontal-stretch: 1;
@@ -2041,20 +2056,20 @@ export component MainWindow inherits Window {
                                                 text: q.title;
                                                 color: q.is-current ? Theme.accent : Theme.ink;
                                                 font-size: Theme.text-sm;
-                                                font-weight: q.is-current ? 600 : 400;
+                                                font-weight: q.is-current ? 600 : 500;
                                                 overflow: elide;
                                             }
                                             Text {
-                                                text: q.artist + " · " + q.chip;
+                                                text: q.artist + " · " + q.chip + " · " + q.duration-text;
                                                 color: Theme.ink-muted;
                                                 font-size: Theme.text-xs;
                                                 overflow: elide;
                                             }
                                         }
                                         Rectangle {
-                                            width: 22px; height: 22px; y: (parent.height - self.height) / 2;
-                                            border-radius: Theme.radius-sm;
-                                            background: qu-ta.has-hover ? Theme.bg-elevated : transparent;
+                                            width: 24px; height: 24px; y: (parent.height - self.height) / 2;
+                                            border-radius: Theme.radius-xs;
+                                            background: qu-ta.has-hover ? Theme.bg-surface : transparent;
                                             qu-ta := TouchArea { mouse-cursor: pointer; clicked => { if q.index > 0 { root.move-queue-item(q.index, q.index - 1); } } }
                                             Text {
                                                 x: 0px; y: 0px; width: parent.width; height: parent.height;
@@ -2062,13 +2077,13 @@ export component MainWindow inherits Window {
                                             }
                                         }
                                         Rectangle {
-                                            width: 22px; height: 22px; y: (parent.height - self.height) / 2;
-                                            border-radius: Theme.radius-sm;
+                                            width: 24px; height: 24px; y: (parent.height - self.height) / 2;
+                                            border-radius: Theme.radius-xs;
                                             background: qr-ta.has-hover ? Theme.danger-soft : transparent;
                                             qr-ta := TouchArea { mouse-cursor: pointer; clicked => { root.remove-queue-index(q.index); } }
                                             Text {
                                                 x: 0px; y: 0px; width: parent.width; height: parent.height;
-                                                text: "×"; color: Theme.danger; font-size: Theme.text-sm; horizontal-alignment: center; vertical-alignment: center;
+                                                text: "×"; color: Theme.danger; font-size: Theme.text-sm; font-weight: 700; horizontal-alignment: center; vertical-alignment: center;
                                             }
                                         }
                                     }
@@ -2077,36 +2092,38 @@ export component MainWindow inherits Window {
                         }
 
                         // TAB 2: INFO TEKNIS
-                        if root.right-tab == 2: Rectangle {
+                        if root.right-tab == 2: VerticalLayout {
                             vertical-stretch: 1;
-                            background: Theme.bg-input;
-                            border-radius: Theme.radius-md;
-                            border-width: 1px;
-                            border-color: Theme.rule;
-                            clip: true;
+                            padding: 14px;
+                            Rectangle {
+                                vertical-stretch: 1;
+                                background: Theme.bg-input;
+                                border-radius: Theme.radius-sm;
+                                border-width: 1px;
+                                border-color: Theme.rule;
+                                clip: true;
 
-                            info-scroll := ScrollView {
-                                x: 0px;
-                                y: 0px;
-                                width: parent.width;
-                                height: parent.height;
-                                VerticalLayout {
-                                    width: info-scroll.visible-width;
-                                    padding: Theme.space-sm;
-                                    spacing: 8px;
-                                    Text { text: "Detail Audio"; color: Theme.ink; font-size: Theme.text-sm; font-weight: 600; }
-                                    Text {
-                                        text: root.current-tech-summary != "" ? root.current-tech-summary : "Belum ada informasi teknis.";
-                                        color: Theme.ink-secondary;
-                                        font-size: Theme.text-sm;
-                                        wrap: word-wrap;
-                                    }
-                                    Text { text: "Lokasi / Sumber"; color: Theme.ink; font-size: Theme.text-sm; font-weight: 600; }
-                                    Text {
-                                        text: root.current-source-detail != "" ? root.current-source-detail : "—";
-                                        color: Theme.ink-muted;
-                                        font-size: Theme.text-xs;
-                                        wrap: word-wrap;
+                                info-scroll := ScrollView {
+                                    x: 0px; y: 0px; width: parent.width; height: parent.height;
+                                    VerticalLayout {
+                                        width: info-scroll.visible-width;
+                                        padding: Theme.space-sm;
+                                        spacing: 8px;
+                                        Text { text: "DETAIL AUDIO"; color: Theme.ink-muted; font-size: Theme.text-xs; font-weight: 700; }
+                                        Text {
+                                            text: root.current-tech-summary != "" ? root.current-tech-summary : "Belum ada informasi teknis.";
+                                            color: Theme.ink-secondary;
+                                            font-size: Theme.text-sm;
+                                            wrap: word-wrap;
+                                        }
+                                        Rectangle { height: 1px; background: Theme.rule; }
+                                        Text { text: "LOKASI / SUMBER"; color: Theme.ink-muted; font-size: Theme.text-xs; font-weight: 700; }
+                                        Text {
+                                            text: root.current-source-detail != "" ? root.current-source-detail : "-";
+                                            color: Theme.ink-secondary;
+                                            font-size: Theme.text-xs;
+                                            wrap: word-wrap;
+                                        }
                                     }
                                 }
                             }
@@ -2115,243 +2132,186 @@ export component MainWindow inherits Window {
                 }
             }
 
-            // 3. BOTTOM LIQUID GLASS TRANSPORT DOCK (78px)
+            // 3. BOTTOM MASTER TRANSPORT CONSOLE (76px, flush full width + full-width seek seam)
             Rectangle {
-                height: 78px;
-                background: Theme.bg-surface;
-                border-radius: Theme.radius-xl;
-                border-width: 1px;
-                border-color: Theme.rule-strong;
-                drop-shadow-blur: 24px;
-                drop-shadow-offset-y: 8px;
-                drop-shadow-color: Theme.glass-shadow;
+                height: 76px;
+                background: Theme.bg-rail;
                 clip: true;
 
+                // Full-width precision seek seam along the top border
                 Rectangle {
                     x: 0px;
                     y: 0px;
                     width: parent.width;
-                    height: parent.height;
-                    background: @linear-gradient(135deg, Theme.glass-sheen-top 0%, Theme.glass-sheen-mid 35%, transparent 70%);
-                }
-
-                Rectangle {
-                    x: 22px;
-                    y: 0px;
-                    width: parent.width - 44px;
-                    height: 1px;
-                    background: Theme.glass-highlight;
-                }
-
-                Rectangle {
-                    x: 22px;
-                    y: parent.height - 1px;
-                    width: parent.width - 44px;
-                    height: 1px;
-                    background: Theme.glass-rim-bottom;
+                    height: 12px;
+                    scrub-ta := TouchArea {
+                        mouse-cursor: pointer;
+                        pointer-event(ev) => {
+                            if ev.kind == PointerEventKind.down {
+                                root.seek-ratio(clamp(self.mouse-x / max(1px, parent.width), 0.0, 1.0));
+                            }
+                        }
+                        moved => {
+                            if self.pressed {
+                                root.seek-ratio(clamp(self.mouse-x / max(1px, parent.width), 0.0, 1.0));
+                            }
+                        }
+                    }
+                    Rectangle {
+                        x: 0px;
+                        y: 0px;
+                        width: parent.width;
+                        height: (scrub-ta.has-hover || scrub-ta.pressed) ? 6px : 4px;
+                        background: Theme.bg-input;
+                        Rectangle {
+                            x: 0px;
+                            y: 0px;
+                            width: parent.width * clamp(root.progress-ratio, 0.0, 1.0);
+                            height: parent.height;
+                            background: Theme.accent;
+                        }
+                    }
+                    Rectangle {
+                        x: clamp(parent.width * clamp(root.progress-ratio, 0.0, 1.0) - self.width / 2, 0px, max(0px, parent.width - self.width));
+                        y: 0px;
+                        width: 4px;
+                        height: (scrub-ta.has-hover || scrub-ta.pressed) ? 9px : 6px;
+                        background: Theme.ink;
+                    }
                 }
 
                 HorizontalLayout {
-                    padding-left: Theme.space-sm;
-                    padding-right: Theme.space-sm;
+                    padding-top: 6px;
+                    padding-left: Theme.space-md;
+                    padding-right: Theme.space-md;
                     spacing: Theme.space-sm;
 
-                    // Left: mini track info
+                    // Left: tabular clock + track status
                     Rectangle {
-                        width: root.width >= 900px ? 176px : 124px;
+                        width: root.width >= 940px ? 230px : 144px;
                         clip: true;
                         VerticalLayout {
-                            x: 0px;
-                            y: 0px;
-                            width: parent.width;
-                            height: parent.height;
+                            x: 0px; y: 0px; width: parent.width; height: parent.height;
                             alignment: center;
+                            spacing: 2px;
                             Text {
-                                text: root.current-title;
+                                text: root.elapsed-text + " / " + root.duration-text;
                                 color: Theme.ink;
-                                font-size: Theme.text-base;
-                                font-weight: 600;
+                                font-size: Theme.text-sm;
+                                font-weight: 700;
                                 overflow: elide;
                             }
                             Text {
-                                text: root.is-buffering ? "Memuat stream..." : root.current-artist;
-                                color: root.is-buffering ? Theme.accent : Theme.ink-muted;
+                                text: root.is-buffering ? "Memuat stream..." : root.current-title;
+                                color: root.is-buffering ? Theme.accent : Theme.live;
                                 font-size: Theme.text-xs;
                                 overflow: elide;
                             }
                         }
                     }
 
-                    // Center: transport + scrub
-                    VerticalLayout {
+                    // Center: Machined Transport Buttons
+                    HorizontalLayout {
                         horizontal-stretch: 1;
-                        min-width: 180px;
                         alignment: center;
-                        spacing: 6px;
+                        spacing: 10px;
 
-                        HorizontalLayout {
-                            alignment: center;
-                            spacing: Theme.space-xs;
+                        Rectangle {
+                            width: 32px; height: 32px; y: (parent.height - self.height) / 2;
+                            border-radius: Theme.radius-sm;
+                            border-width: 1px;
+                            border-color: root.shuffle-on ? Theme.accent : Theme.rule-strong;
+                            background: root.shuffle-on ? Theme.accent-soft : (sh-ta.has-hover ? Theme.bg-hover : Theme.bg-elevated);
+                            sh-ta := TouchArea { mouse-cursor: pointer; clicked => { root.toggle-shuffle(); } }
+                            IconShuffle {
+                                x: (parent.width - self.width) / 2;
+                                y: (parent.height - self.height) / 2;
+                                stroke-color: root.shuffle-on ? Theme.accent : Theme.ink-secondary;
+                            }
+                        }
 
-                            Rectangle {
-                                width: 28px; height: 28px; y: (parent.height - self.height) / 2;
-                                border-radius: Theme.radius-sm;
-                                border-width: root.shuffle-on ? 1px : 0px;
-                                border-color: Theme.accent;
-                                background: root.shuffle-on ? Theme.accent-soft : (sh-ta.has-hover ? Theme.bg-hover : transparent);
-                                sh-ta := TouchArea { mouse-cursor: pointer; clicked => { root.toggle-shuffle(); } }
-                                IconShuffle {
-                                    x: (parent.width - self.width) / 2;
+                        Rectangle {
+                            width: 34px; height: 32px; y: (parent.height - self.height) / 2;
+                            border-radius: Theme.radius-sm;
+                            border-width: 1px;
+                            border-color: Theme.rule-strong;
+                            background: pr-ta.has-hover ? Theme.bg-hover : Theme.bg-elevated;
+                            pr-ta := TouchArea { mouse-cursor: pointer; clicked => { root.prev-track(); } }
+                            IconPrev { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; fill-color: Theme.ink; }
+                        }
+
+                        Rectangle {
+                            width: 44px; height: 38px; y: (parent.height - self.height) / 2;
+                            border-radius: Theme.radius-sm;
+                            background: root.is-buffering
+                                ? Theme.accent-soft
+                                : (pp-ta.has-hover ? Theme.accent-hover : Theme.accent);
+                            border-width: root.is-buffering ? 1.5px : 0px;
+                            border-color: Theme.accent;
+                            pp-ta := TouchArea { mouse-cursor: pointer; clicked => { root.toggle-pause(); } }
+                            if root.is-buffering: Text {
+                                x: 0px; y: 0px; width: parent.width; height: parent.height;
+                                text: "…";
+                                color: Theme.accent;
+                                font-size: Theme.text-base;
+                                font-weight: 700;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                            if !root.is-buffering && root.is-playing: IconPause { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; fill-color: Theme.accent-ink; }
+                            if !root.is-buffering && !root.is-playing: IconPlay { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; fill-color: Theme.accent-ink; }
+                        }
+
+                        Rectangle {
+                            width: 34px; height: 32px; y: (parent.height - self.height) / 2;
+                            border-radius: Theme.radius-sm;
+                            border-width: 1px;
+                            border-color: Theme.rule-strong;
+                            background: nx-ta.has-hover ? Theme.bg-hover : Theme.bg-elevated;
+                            nx-ta := TouchArea { mouse-cursor: pointer; clicked => { root.next-track(); } }
+                            IconNext { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; fill-color: Theme.ink; }
+                        }
+
+                        Rectangle {
+                            width: 34px; height: 32px; y: (parent.height - self.height) / 2;
+                            border-radius: Theme.radius-sm;
+                            border-width: 1px;
+                            border-color: root.repeat-mode > 0 ? Theme.accent : Theme.rule-strong;
+                            background: root.repeat-mode > 0 ? Theme.accent-soft : (rp-ta.has-hover ? Theme.bg-hover : Theme.bg-elevated);
+                            rp-ta := TouchArea { mouse-cursor: pointer; clicked => { root.cycle-repeat(); } }
+                            HorizontalLayout {
+                                alignment: center;
+                                spacing: 2px;
+                                IconRepeat {
                                     y: (parent.height - self.height) / 2;
-                                    stroke-color: root.shuffle-on ? Theme.accent : Theme.ink-muted;
+                                    stroke-color: root.repeat-mode > 0 ? Theme.accent : Theme.ink-secondary;
                                 }
-                            }
-
-                            Rectangle {
-                                width: 30px; height: 30px; y: (parent.height - self.height) / 2;
-                                border-radius: Theme.radius-pill;
-                                background: pr-ta.has-hover ? Theme.bg-hover : transparent;
-                                pr-ta := TouchArea { mouse-cursor: pointer; clicked => { root.prev-track(); } }
-                                IconPrev { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
-                            }
-
-                            Rectangle {
-                                width: 36px; height: 36px;
-                                border-radius: Theme.radius-pill;
-                                background: root.is-buffering
-                                    ? Theme.accent-soft
-                                    : (pp-ta.has-hover ? Theme.accent-hover : Theme.accent);
-                                border-width: root.is-buffering ? 1.5px : 0px;
-                                border-color: Theme.accent;
-                                pp-ta := TouchArea { mouse-cursor: pointer; clicked => { root.toggle-pause(); } }
-                                if root.is-buffering: Text {
-                                    x: 0px; y: 0px; width: parent.width; height: parent.height;
-                                    text: "…";
+                                if root.repeat-mode == 2: Text {
+                                    text: "1";
                                     color: Theme.accent;
-                                    font-size: Theme.text-base;
+                                    font-size: Theme.text-xs;
                                     font-weight: 700;
-                                    horizontal-alignment: center;
                                     vertical-alignment: center;
                                 }
-                                if !root.is-buffering && root.is-playing: IconPause { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; fill-color: Theme.accent-ink; }
-                                if !root.is-buffering && !root.is-playing: IconPlay { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; fill-color: Theme.accent-ink; }
-                            }
-
-                            Rectangle {
-                                width: 30px; height: 30px; y: (parent.height - self.height) / 2;
-                                border-radius: Theme.radius-pill;
-                                background: nx-ta.has-hover ? Theme.bg-hover : transparent;
-                                nx-ta := TouchArea { mouse-cursor: pointer; clicked => { root.next-track(); } }
-                                IconNext { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
-                            }
-
-                            Rectangle {
-                                width: 34px; height: 28px; y: (parent.height - self.height) / 2;
-                                border-radius: Theme.radius-sm;
-                                border-width: root.repeat-mode > 0 ? 1px : 0px;
-                                border-color: Theme.accent;
-                                background: root.repeat-mode > 0 ? Theme.accent-soft : (rp-ta.has-hover ? Theme.bg-hover : transparent);
-                                rp-ta := TouchArea { mouse-cursor: pointer; clicked => { root.cycle-repeat(); } }
-                                HorizontalLayout {
-                                    alignment: center;
-                                    spacing: 2px;
-                                    IconRepeat {
-                                        y: (parent.height - self.height) / 2;
-                                        stroke-color: root.repeat-mode > 0 ? Theme.accent : Theme.ink-muted;
-                                    }
-                                    if root.repeat-mode == 2: Text {
-                                        text: "1";
-                                        color: Theme.accent;
-                                        font-size: Theme.text-xs;
-                                        font-weight: 700;
-                                        vertical-alignment: center;
-                                    }
-                                }
-                            }
-                        }
-
-                        // Scrub bar (strictly left-to-right fill)
-                        HorizontalLayout {
-                            spacing: 8px;
-                            Text {
-                                text: root.elapsed-text;
-                                color: Theme.ink-muted;
-                                font-size: Theme.text-xs;
-                                width: 36px;
-                                horizontal-alignment: right;
-                                vertical-alignment: center;
-                            }
-                            Rectangle {
-                                horizontal-stretch: 1;
-                                min-width: 60px;
-                                height: 16px;
-                                scrub-ta := TouchArea {
-                                    mouse-cursor: pointer;
-                                    pointer-event(ev) => {
-                                        if ev.kind == PointerEventKind.down {
-                                            root.seek-ratio(clamp(self.mouse-x / max(1px, parent.width), 0.0, 1.0));
-                                        }
-                                    }
-                                    moved => {
-                                        if self.pressed {
-                                            root.seek-ratio(clamp(self.mouse-x / max(1px, parent.width), 0.0, 1.0));
-                                        }
-                                    }
-                                }
-                                Rectangle {
-                                    x: 0px;
-                                    y: (parent.height - 5px) / 2;
-                                    height: 5px;
-                                    width: parent.width;
-                                    border-radius: 2.5px;
-                                    background: Theme.bg-elevated;
-                                    clip: true;
-                                    Rectangle {
-                                        x: 0px;
-                                        y: 0px;
-                                        width: parent.width * clamp(root.progress-ratio, 0.0, 1.0);
-                                        height: parent.height;
-                                        border-radius: 2.5px;
-                                        background: Theme.accent;
-                                    }
-                                }
-                                Rectangle {
-                                    x: clamp(parent.width * clamp(root.progress-ratio, 0.0, 1.0) - self.width / 2, 0px, max(0px, parent.width - self.width));
-                                    y: (parent.height - self.height) / 2;
-                                    width: (scrub-ta.has-hover || scrub-ta.pressed) ? 11px : 8px;
-                                    height: self.width;
-                                    border-radius: self.width / 2;
-                                    background: Theme.ink;
-                                    border-width: 1.5px;
-                                    border-color: Theme.accent;
-                                }
-                            }
-                            Text {
-                                text: root.duration-text;
-                                color: Theme.ink-muted;
-                                font-size: Theme.text-xs;
-                                width: 36px;
-                                vertical-alignment: center;
                             }
                         }
                     }
 
-                    // Right: Volume + %, EQ, Timer, Mini, Lirik, Keybind
+                    // Right: Volume + %, EQ, Timer, Mini, Lirik, ?
                     HorizontalLayout {
-                        spacing: 4px;
+                        spacing: 6px;
                         y: (parent.height - self.height) / 2;
                         height: 32px;
 
                         Rectangle {
-                            width: 26px; height: 28px; y: (parent.height - self.height) / 2;
-                            border-radius: Theme.radius-sm;
+                            width: 28px; height: 28px; y: (parent.height - self.height) / 2;
+                            border-radius: Theme.radius-xs;
                             background: mut-ta.has-hover ? Theme.bg-hover : transparent;
                             mut-ta := TouchArea { mouse-cursor: pointer; clicked => { root.toggle-mute(); } }
                             if root.is-muted: IconMute { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
                             if !root.is-muted: IconVolume { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
                         }
 
-                        // Volume slider (strictly left-to-right fill)
                         Rectangle {
                             width: 64px; height: 28px; y: (parent.height - self.height) / 2;
                             vol-ta := TouchArea {
@@ -2369,34 +2329,23 @@ export component MainWindow inherits Window {
                             }
                             Rectangle {
                                 x: 0px;
-                                y: (parent.height - 5px) / 2;
-                                height: 5px;
+                                y: (parent.height - 6px) / 2;
+                                height: 6px;
                                 width: parent.width;
-                                border-radius: 2.5px;
-                                background: Theme.bg-elevated;
+                                border-radius: Theme.radius-xs;
+                                background: Theme.bg-input;
+                                border-width: 1px;
+                                border-color: Theme.rule;
                                 clip: true;
                                 Rectangle {
-                                    x: 0px;
-                                    y: 0px;
+                                    x: 0px; y: 0px;
                                     width: parent.width * (root.is-muted ? 0.0 : clamp(root.volume, 0.0, 1.0));
                                     height: parent.height;
-                                    border-radius: 2.5px;
-                                    background: root.is-muted ? Theme.danger : Theme.accent;
+                                    background: root.is-muted ? Theme.danger : Theme.ink;
                                 }
-                            }
-                            Rectangle {
-                                x: clamp(parent.width * (root.is-muted ? 0.0 : clamp(root.volume, 0.0, 1.0)) - self.width / 2, 0px, max(0px, parent.width - self.width));
-                                y: (parent.height - self.height) / 2;
-                                width: (vol-ta.has-hover || vol-ta.pressed) ? 10px : 8px;
-                                height: self.width;
-                                border-radius: self.width / 2;
-                                background: Theme.ink;
-                                border-width: 1.5px;
-                                border-color: root.is-muted ? Theme.danger : Theme.accent;
                             }
                         }
 
-                        // Volume percentage readout
                         Text {
                             width: 34px;
                             text: (root.is-muted ? 0 : round(clamp(root.volume, 0.0, 1.0) * 100)) + "%";
@@ -2409,34 +2358,35 @@ export component MainWindow inherits Window {
 
                         Rectangle {
                             width: 34px; height: 28px; y: (parent.height - self.height) / 2;
-                            border-radius: Theme.radius-pill;
+                            border-radius: Theme.radius-sm;
                             background: root.eq-enabled ? Theme.accent-soft : (eqb-ta.has-hover ? Theme.bg-hover : Theme.bg-elevated);
                             border-width: 1px;
-                            border-color: root.eq-enabled ? Theme.accent : Theme.rule;
+                            border-color: root.eq-enabled ? Theme.accent : Theme.rule-strong;
                             eqb-ta := TouchArea { mouse-cursor: pointer; clicked => { root.show-eq-overlay = !root.show-eq-overlay; } }
                             Text {
                                 x: 0px; y: 0px; width: parent.width; height: parent.height;
                                 text: "EQ";
                                 color: root.eq-enabled ? Theme.accent : Theme.ink-secondary;
                                 font-size: Theme.text-xs;
-                                font-weight: 600;
+                                font-weight: 700;
                                 horizontal-alignment: center;
                                 vertical-alignment: center;
                             }
                         }
 
                         Rectangle {
-                            width: 44px; height: 28px; y: (parent.height - self.height) / 2;
-                            border-radius: Theme.radius-pill;
+                            width: 46px; height: 28px; y: (parent.height - self.height) / 2;
+                            border-radius: Theme.radius-sm;
                             background: root.sleep-timer-label != "" ? Theme.accent-soft : (slp-ta.has-hover ? Theme.bg-hover : Theme.bg-elevated);
                             border-width: 1px;
-                            border-color: root.sleep-timer-label != "" ? Theme.accent : Theme.rule;
+                            border-color: root.sleep-timer-label != "" ? Theme.accent : Theme.rule-strong;
                             slp-ta := TouchArea { mouse-cursor: pointer; clicked => { root.show-sleep-popup = !root.show-sleep-popup; } }
                             Text {
-                                x: 0px; y: 0px; width: parent.width; height: parent.height;
+                                x: 2px; y: 0px; width: parent.width - 4px; height: parent.height;
                                 text: root.sleep-timer-label != "" ? root.sleep-timer-label : "Timer";
                                 color: root.sleep-timer-label != "" ? Theme.accent : Theme.ink-secondary;
                                 font-size: Theme.text-xs;
+                                font-weight: 500;
                                 horizontal-alignment: center;
                                 vertical-alignment: center;
                                 overflow: elide;
@@ -2445,29 +2395,30 @@ export component MainWindow inherits Window {
 
                         Rectangle {
                             width: 38px; height: 28px; y: (parent.height - self.height) / 2;
-                            border-radius: Theme.radius-pill;
+                            border-radius: Theme.radius-sm;
                             background: min-ta.has-hover ? Theme.bg-hover : Theme.bg-elevated;
                             border-width: 1px;
-                            border-color: Theme.rule;
+                            border-color: Theme.rule-strong;
                             min-ta := TouchArea { mouse-cursor: pointer; clicked => { root.open-mini-mode(); } }
                             Text {
                                 x: 0px; y: 0px; width: parent.width; height: parent.height;
-                                text: "Mini"; color: Theme.ink-secondary; font-size: Theme.text-xs; horizontal-alignment: center; vertical-alignment: center;
+                                text: "Mini"; color: Theme.ink-secondary; font-size: Theme.text-xs; font-weight: 500; horizontal-alignment: center; vertical-alignment: center;
                             }
                         }
 
                         Rectangle {
                             width: 42px; height: 28px; y: (parent.height - self.height) / 2;
-                            border-radius: Theme.radius-pill;
-                            background: root.right-panel-visible ? Theme.accent-soft : (pnl-ta.has-hover ? Theme.bg-hover : transparent);
+                            border-radius: Theme.radius-sm;
+                            background: root.right-panel-visible ? Theme.accent-soft : (pnl-ta.has-hover ? Theme.bg-hover : Theme.bg-elevated);
                             border-width: 1px;
-                            border-color: root.right-panel-visible ? Theme.accent : Theme.rule;
+                            border-color: root.right-panel-visible ? Theme.accent : Theme.rule-strong;
                             pnl-ta := TouchArea { mouse-cursor: pointer; clicked => { root.right-panel-visible = !root.right-panel-visible; } }
                             Text {
                                 x: 0px; y: 0px; width: parent.width; height: parent.height;
                                 text: "Lirik";
                                 color: root.right-panel-visible ? Theme.accent : Theme.ink-muted;
                                 font-size: Theme.text-xs;
+                                font-weight: 600;
                                 horizontal-alignment: center;
                                 vertical-alignment: center;
                             }
@@ -2475,10 +2426,10 @@ export component MainWindow inherits Window {
 
                         Rectangle {
                             width: 28px; height: 28px; y: (parent.height - self.height) / 2;
-                            border-radius: Theme.radius-pill;
+                            border-radius: Theme.radius-sm;
                             background: root.show-shortcuts-overlay ? Theme.accent-soft : (kb-ta.has-hover ? Theme.bg-hover : Theme.bg-elevated);
                             border-width: 1px;
-                            border-color: root.show-shortcuts-overlay ? Theme.accent : Theme.rule;
+                            border-color: root.show-shortcuts-overlay ? Theme.accent : Theme.rule-strong;
                             kb-ta := TouchArea { mouse-cursor: pointer; clicked => { root.show-shortcuts-overlay = !root.show-shortcuts-overlay; } }
                             Text {
                                 x: 0px; y: 0px; width: parent.width; height: parent.height;
@@ -2496,19 +2447,16 @@ export component MainWindow inherits Window {
         }
     }
 
-    // Toast notification (liquid glass pill)
+    // Toast notification (machined bar, zero drop shadow)
     if root.toast-text != "": Rectangle {
         x: (parent.width - self.width) / 2;
-        y: parent.height - 128px;
+        y: parent.height - 120px;
         width: min(460px, parent.width - 48px);
         height: 36px;
-        border-radius: Theme.radius-pill;
-        background: root.toast-is-error ? Theme.danger-soft : Theme.bg-glass-modal;
+        border-radius: Theme.radius-sm;
+        background: root.toast-is-error ? Theme.danger-soft : Theme.bg-elevated;
         border-width: 1px;
         border-color: root.toast-is-error ? Theme.danger : Theme.rule-strong;
-        drop-shadow-blur: 18px;
-        drop-shadow-offset-y: 5px;
-        drop-shadow-color: Theme.glass-shadow;
         clip: true;
 
         Text {
@@ -2519,6 +2467,7 @@ export component MainWindow inherits Window {
             text: root.toast-text;
             color: Theme.ink;
             font-size: Theme.text-sm;
+            font-weight: 500;
             horizontal-alignment: center;
             vertical-alignment: center;
             overflow: elide;
@@ -2654,5 +2603,15 @@ export component MainWindow inherits Window {
             root.delete-track-from-list(root.ctx-track-id);
             root-focus.focus();
         }
+    }
+
+    // Crisp 1px perimeter border for frameless window
+    if !root.window-maximized: Rectangle {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
+        height: parent.height;
+        border-width: 1px;
+        border-color: Theme.rule-strong;
     }
 }

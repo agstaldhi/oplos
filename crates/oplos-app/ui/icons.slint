@@ -4,26 +4,27 @@ export component OplosLogoMark inherits Rectangle {
     in property <length> size: 22px;
     width: size;
     height: size;
-    border-radius: size / 2;
+    border-radius: Theme.radius-sm;
     background: Theme.bg-elevated;
     border-width: 1px;
     border-color: Theme.rule-strong;
+    clip: true;
 
     Rectangle {
-        x: parent.width * 0.23;
-        y: parent.height * 0.23;
-        width: parent.width * 0.54;
-        height: parent.height * 0.54;
+        x: parent.width * 0.20;
+        y: parent.height * 0.20;
+        width: parent.width * 0.60;
+        height: parent.height * 0.60;
         border-radius: self.width / 2;
-        border-width: 2.5px;
+        border-width: 2.2px;
         border-color: Theme.accent;
     }
 
     Rectangle {
-        x: parent.width * 0.65;
-        y: parent.height * 0.14;
-        width: parent.width * 0.24;
-        height: parent.height * 0.24;
+        x: parent.width - self.width - 2px;
+        y: 2px;
+        width: max(5px, parent.width * 0.24);
+        height: self.width;
         border-radius: self.width / 2;
         background: Theme.live;
     }
@@ -53,7 +54,7 @@ export component IconPause inherits Path {
 
 export component IconPrev inherits Path {
     in property <color> fill-color: Theme.ink-secondary;
-    in property <length> icon-size: 16px;
+    in property <length> icon-size: 15px;
     width: icon-size;
     height: icon-size;
     viewbox-width: 24;
@@ -64,7 +65,7 @@ export component IconPrev inherits Path {
 
 export component IconNext inherits Path {
     in property <color> fill-color: Theme.ink-secondary;
-    in property <length> icon-size: 16px;
+    in property <length> icon-size: 15px;
     width: icon-size;
     height: icon-size;
     viewbox-width: 24;
@@ -99,7 +100,7 @@ export component IconRepeat inherits Path {
 
 export component IconSearch inherits Path {
     in property <color> stroke-color: Theme.ink-muted;
-    in property <length> icon-size: 15px;
+    in property <length> icon-size: 14px;
     width: icon-size;
     height: icon-size;
     viewbox-width: 24;
@@ -111,7 +112,7 @@ export component IconSearch inherits Path {
 
 export component IconVolume inherits Path {
     in property <color> stroke-color: Theme.ink-secondary;
-    in property <length> icon-size: 16px;
+    in property <length> icon-size: 15px;
     width: icon-size;
     height: icon-size;
     viewbox-width: 24;
@@ -123,7 +124,7 @@ export component IconVolume inherits Path {
 
 export component IconMute inherits Path {
     in property <color> stroke-color: Theme.danger;
-    in property <length> icon-size: 16px;
+    in property <length> icon-size: 15px;
     width: icon-size;
     height: icon-size;
     viewbox-width: 24;
@@ -170,7 +171,7 @@ export component IconHdmi inherits Path {
 }
 
 export component IconWarning inherits Path {
-    in property <color> stroke-color: Theme.danger;
+    in property <color> stroke-color: Theme.warn;
     in property <length> icon-size: 14px;
     width: icon-size;
     height: icon-size;
@@ -207,7 +208,7 @@ export component IconEq inherits Path {
 
 export component IconFolder inherits Path {
     in property <color> stroke-color: Theme.ink-secondary;
-    in property <length> icon-size: 15px;
+    in property <length> icon-size: 14px;
     width: icon-size;
     height: icon-size;
     viewbox-width: 24;
@@ -229,6 +230,30 @@ export component IconSettings inherits Path {
     commands: "M 12 8.5 A 3.5 3.5 0 1 1 11.99 8.5 Z M 12 2 V 5 M 12 19 V 22 M 2 12 H 5 M 19 12 H 22 M 5 5 L 7 7 M 17 17 L 19 19 M 19 5 L 17 7 M 7 17 L 5 19";
 }
 
+export component IconThemeSun inherits Path {
+    in property <color> stroke-color: Theme.ink-secondary;
+    in property <length> icon-size: 15px;
+    width: icon-size;
+    height: icon-size;
+    viewbox-width: 24;
+    viewbox-height: 24;
+    stroke: stroke-color;
+    stroke-width: 1.9px;
+    commands: "M 12 7 A 5 5 0 1 1 11.99 7 Z M 12 2 V 4 M 12 20 V 22 M 4 12 H 2 M 22 12 H 20 M 5.5 5.5 L 7 7 M 17 17 L 18.5 18.5 M 18.5 5.5 L 17 7 M 7 17 L 5.5 18.5";
+}
+
+export component IconThemeMoon inherits Path {
+    in property <color> stroke-color: Theme.ink-secondary;
+    in property <length> icon-size: 15px;
+    width: icon-size;
+    height: icon-size;
+    viewbox-width: 24;
+    viewbox-height: 24;
+    stroke: stroke-color;
+    stroke-width: 1.9px;
+    commands: "M 20 14.5 A 8 8 0 1 1 9.5 4 A 6.5 6.5 0 0 0 20 14.5 Z";
+}
+
 export component IconChevronDown inherits Path {
     in property <color> stroke-color: Theme.ink-muted;
     in property <length> icon-size: 13px;
@@ -239,4 +264,40 @@ export component IconChevronDown inherits Path {
     stroke: stroke-color;
     stroke-width: 2px;
     commands: "M 6 9 L 12 15 L 18 9";
+}
+
+export component IconWinMinimize inherits Path {
+    in property <color> stroke-color: Theme.ink-secondary;
+    in property <length> icon-size: 12px;
+    width: icon-size;
+    height: icon-size;
+    viewbox-width: 24;
+    viewbox-height: 24;
+    stroke: stroke-color;
+    stroke-width: 2px;
+    commands: "M 5 12 H 19";
+}
+
+export component IconWinMaximize inherits Path {
+    in property <color> stroke-color: Theme.ink-secondary;
+    in property <length> icon-size: 12px;
+    width: icon-size;
+    height: icon-size;
+    viewbox-width: 24;
+    viewbox-height: 24;
+    stroke: stroke-color;
+    stroke-width: 1.9px;
+    commands: "M 5 5 H 19 V 19 H 5 Z";
+}
+
+export component IconWinRestore inherits Path {
+    in property <color> stroke-color: Theme.ink-secondary;
+    in property <length> icon-size: 12px;
+    width: icon-size;
+    height: icon-size;
+    viewbox-width: 24;
+    viewbox-height: 24;
+    stroke: stroke-color;
+    stroke-width: 1.9px;
+    commands: "M 4 8 H 16 V 20 H 4 Z M 8 8 V 4 H 20 V 16 H 16";
 }

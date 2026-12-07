@@ -500,33 +500,71 @@ fn main() {
             let _ = cmd_tr.send(Command::SetUiVisible(vis));
             vd_tr.set_ui_visible(vis, &mw_tr, &mnw_tr);
         }
+        if let Some(w) = mw_tr.upgrade() {
+            let max_now = w.window().is_maximized();
+            if w.get_window_maximized() != max_now {
+                w.set_window_maximized(max_now);
+            }
+        }
     });
 
     wire_callbacks(&main_win, &mini_win, &ui_cache, &cmd_tx, &vis_driver);
 
-    // Close handling (minimize to tray or clean shutdown)
-    let uc_close = ui_cache.clone();
-    let cmd_close = cmd_tx.clone();
-    let core_close = core.clone();
-    let mw_close = main_win.as_weak();
-    let mnw_close = mini_win.as_weak();
-    let vd_close = vis_driver.clone();
-    let tray_close = tray.clone();
-    main_win.window().on_close_requested(move || {
-        if uc_close.borrow().minimize_to_tray {
-            if let Some(w) = mw_close.upgrade() {
-                let _ = w.hide();
-                let _ = cmd_close.send(Command::SetUiVisible(false));
-                vd_close.set_ui_visible(false, &mw_close, &mnw_close);
+    // Shared close handling (minimize to tray or clean shutdown)
+    let close_handler: Rc<dyn Fn() -> CloseRequestResponse> = {
+        let uc_close = ui_cache.clone();
+        let cmd_close = cmd_tx.clone();
+        let core_close = core.clone();
+        let mw_close = main_win.as_weak();
+        let mnw_close = mini_win.as_weak();
+        let vd_close = vis_driver.clone();
+        let tray_close = tray.clone();
+        Rc::new(move || {
+            if uc_close.borrow().minimize_to_tray {
+                if let Some(w) = mw_close.upgrade() {
+                    let _ = w.hide();
+                    let _ = cmd_close.send(Command::SetUiVisible(false));
+                    vd_close.set_ui_visible(false, &mw_close, &mnw_close);
+                }
+                CloseRequestResponse::KeepWindowShown
+            } else {
+                tray_close.shutdown();
+                core_close.borrow_mut().shutdown();
+                let _ = slint::quit_event_loop();
+                CloseRequestResponse::HideWindow
             }
-            CloseRequestResponse::KeepWindowShown
-        } else {
-            tray_close.shutdown();
-            core_close.borrow_mut().shutdown();
-            let _ = slint::quit_event_loop();
-            CloseRequestResponse::HideWindow
-        }
-    });
+        })
+    };
+
+    {
+        let ch = close_handler.clone();
+        main_win.window().on_close_requested(move || ch());
+    }
+
+    {
+        let mw = main_win.as_weak();
+        main_win.on_window_minimize(move || {
+            if let Some(w) = mw.upgrade() {
+                w.window().set_minimized(true);
+            }
+        });
+    }
+    {
+        let mw = main_win.as_weak();
+        main_win.on_window_toggle_maximize(move || {
+            if let Some(w) = mw.upgrade() {
+                let next = !w.window().is_maximized();
+                w.window().set_maximized(next);
+                w.set_window_maximized(next);
+            }
+        });
+    }
+    {
+        let ch = close_handler.clone();
+        main_win.on_window_close(move || {
+            let _ = ch();
+        });
+    }
 
     let mw_mini_close = main_win.as_weak();
     let mn_mini_close = mini_win.as_weak();
