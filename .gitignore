@@ -15,10 +15,12 @@ spikes/s1_out.txt
 .agent/
 .agents/
 .codex/
+anti-slop/
 .github/copilot-instructions.md
 AGENTS.md
 CLAUDE.md
 GEMINI.md
+oplos-design.figcraft
 
 # Environment, secrets & local runtime data
 .env
